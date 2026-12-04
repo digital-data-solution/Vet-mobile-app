@@ -79,6 +79,15 @@ function mimeFromFileName(fileName: string): string {
     webp: 'image/webp',
     heic: 'image/heic',
     heif: 'image/heif',
+    mp4:  'video/mp4',
+    mov:  'video/quicktime',
+    m4v:  'video/x-m4v',
+    '3gp': 'video/3gpp',
+    webm: 'video/webm',
+    pdf:  'application/pdf',
+    doc:  'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    txt:  'text/plain',
   };
   return map[ext ?? ''] ?? 'image/jpeg';
 }

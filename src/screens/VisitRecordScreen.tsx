@@ -12,6 +12,8 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import { Linking } from 'react-native';
 import Dropdown from '../components/Dropdown';
 import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
@@ -25,6 +27,40 @@ import type { PatientLite, Visit } from '../utils/casePrint';
 const TEAL = '#0D9488';
 const VISIT_TYPES = ['Sick visit / Consultation', 'Recheck / Follow-up', 'Vaccination / Preventive', 'Emergency', 'Surgery',
   'House call', 'Farm visit', 'Teleconsult', 'Health certificate', 'Other'];
+// Starting points per visit type — filled in only where the vet hasn't typed
+// anything yet, so switching type never wipes work.
+const VISIT_TEMPLATES: Record<string, { history?: string; plan?: string; ownerInstructions?: string; systems?: string[] }> = {
+  'Sick visit / Consultation': {
+    history: 'Duration: \nAppetite / water intake: \nVomiting / diarrhoea: \nVaccination & deworming status: \nDiet: \nPrevious treatment: ',
+  },
+  'Recheck / Follow-up': {
+    history: 'Response to treatment since last visit: \nMedication given as prescribed (yes/no): \nNew problems: ',
+    plan: 'Continue / adjust treatment: ',
+  },
+  'Vaccination / Preventive': {
+    history: 'Previous vaccines: \nLast deworming: \nAny illness in the last 2 weeks: ',
+    plan: 'Vaccine(s) given: \nNext vaccine due: \nNext deworming due: ',
+    ownerInstructions: 'Mild tiredness or soreness for 1–2 days is normal. Call us if there is swelling of the face, vomiting, difficulty breathing or collapse.',
+    systems: ['General appearance', 'Skin & coat', 'Eyes', 'Ears', 'Mouth & teeth', 'Cardiovascular', 'Respiratory', 'Lymph nodes'],
+  },
+  Emergency: {
+    history: 'What happened and when: \nToxins / trauma / foreign body possible: \nFirst aid given: ',
+    plan: 'Stabilisation: \nDiagnostics: \nAdmit / refer: ',
+    systems: ['General appearance', 'Cardiovascular', 'Respiratory', 'Neurological', 'Abdomen / GIT'],
+  },
+  Surgery: {
+    history: 'Procedure planned: \nFasted since: \nPre-op bloods: \nConsent signed: ',
+    plan: 'Anaesthesia: \nProcedure: \nPost-op analgesia & antibiotics: \nSuture removal date: ',
+    ownerInstructions: 'Keep the wound clean and dry. Use the cone/collar until the stitches are out. Give medicines as written. Call us if there is bleeding, swelling, discharge, or the animal stops eating.',
+  },
+  'Farm visit': {
+    history: 'Number of animals / birds: \nNumber sick: \nNumber dead: \nAge / production stage: \nFeed & water source: \nVaccination history: \nRecent additions to the farm: ',
+    plan: 'Treatment for the group: \nSamples taken: \nBiosecurity advice: ',
+    systems: ['General appearance', 'Respiratory', 'Abdomen / GIT', 'Feathers / Comb / Wattle', 'Musculoskeletal', 'Feet / Hooves'],
+  },
+  'House call': { history: 'Address / landmark: \nDistance (km): \n' },
+};
+
 const AMOUNT_UNIT: Record<string, string> = { 'mg/ml': 'ml', 'mg/tab': 'tab', 'mg/cap': 'cap', 'mg/g': 'g', 'mg/sachet': 'sachet' };
 
 type Finding = 'normal' | 'abnormal' | 'not_examined';
@@ -67,7 +103,7 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
   const [date, setDate] = useState(visit?.date ? visit.date.slice(0, 10) : today());
   const [weight, setWeight] = useState(s(visit?.weightKg ?? (visit ? '' : patient.weightKg)));
   const [reason, setReason] = useState(visit?.reason || '');
-  const [history, setHistory] = useState(visit?.history || '');
+  const [history, setHistory] = useState(visit ? visit.history || '' : VISIT_TEMPLATES['Sick visit / Consultation'].history || '');
 
   const [temp, setTemp] = useState(s(v0.temperatureC)); const [hr, setHr] = useState(s(v0.heartRate));
   const [rr, setRr] = useState(s(v0.respiratoryRate)); const [crt, setCrt] = useState(s(v0.crtSec));
@@ -109,19 +145,63 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
   const setExam = (i: number, patch: Partial<ExamRow>) => setExams((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const setRx = (i: number, patch: Partial<RxForm>) => setRxs((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-  const pickAttachment = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to attach a picture.'); return; }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (res.canceled || !res.assets?.[0]) return;
+  const chooseVisitType = (t: string) => {
+    setVisitType(t);
+    if (visit) return; // never rewrite a saved visit
+    const tpl = VISIT_TEMPLATES[t];
+    if (!tpl) return;
+    if (tpl.history && !history.trim()) setHistory(tpl.history);
+    if (tpl.plan && !plan.trim()) setPlan(tpl.plan);
+    if (tpl.ownerInstructions && !ownerInstr.trim()) setOwnerInstr(tpl.ownerInstructions);
+    if (tpl.systems && exams.every((e) => e.finding === 'not_examined' && !e.notes)) {
+      setExams(tpl.systems.map((system) => ({ system, finding: 'not_examined' as Finding, notes: '' })));
+    }
+  };
+
+  const extFor = (name?: string | null, mime?: string | null, uri?: string) => {
+    const fromName = name?.includes('.') ? name.split('.').pop() : undefined;
+    const fromMime: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/webp': 'webp',
+      'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/3gpp': '3gp', 'video/webm': 'webm', 'application/pdf': 'pdf' };
+    const fromUri = uri && !uri.startsWith('blob:') && !uri.startsWith('data:') ? uri.split('?')[0].split('.').pop() : undefined;
+    return (fromName || (mime && fromMime[mime]) || fromUri || 'jpg').toLowerCase();
+  };
+
+  const uploadOne = async (uri: string, ext: string, size?: number | null) => {
+    const isVideo = ['mp4', 'mov', 'm4v', '3gp', 'webm'].includes(ext);
+    const limit = (isVideo ? 25 : 10) * 1024 * 1024;
+    if (size && size > limit) { showAlert('File too large', isVideo ? 'Videos can be up to 25 MB — record a shorter clip.' : 'Photos and documents can be up to 10 MB.'); return; }
     setUploading(true);
     try {
-      const uri = res.assets[0].uri;
-      const ext = uri.split('.').pop()?.toLowerCase() || 'jpg';
-      const up = await uploadFile('/api/upload/asset', uri, `visit.${ext}`, { folder: 'visit-files' }, 'image');
-      if (up.ok && up.body?.url) setAttachments((a) => [...a, { url: up.body.url, label: '', kind: 'image' }]);
-      else showAlert('Upload failed', up.userMessage || 'Could not upload the photo.');
+      const up = await uploadFile('/api/upload/clinical-file', uri, `visit-file.${ext}`, undefined, 'file');
+      if (up.ok && up.body?.url) setAttachments((a) => [...a, { url: up.body.url, label: '', kind: up.body.kind || 'image' }]);
+      else showAlert('Upload failed', up.userMessage || 'Could not upload the file.');
     } finally { setUploading(false); }
+  };
+
+  const pickMedia = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to attach a picture or video.'); return; }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.8, videoMaxDuration: 60 });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    await uploadOne(a.uri, extFor(a.fileName, a.mimeType, a.uri), a.fileSize);
+  };
+
+  const takePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow camera access to take a photo.'); return; }
+    const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    await uploadOne(a.uri, extFor(a.fileName, a.mimeType, a.uri), a.fileSize);
+  };
+
+  const pickDocument = async () => {
+    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', 'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], copyToCacheDirectory: true });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    await uploadOne(a.uri, extFor(a.name, a.mimeType, a.uri), a.size);
   };
 
   const save = async () => {
@@ -165,7 +245,7 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
       <Text style={styles.sub}>{[patient.species, patient.breed].filter(Boolean).join(' · ')}{weightNum ? ` · ${weightNum} kg` : ''}</Text>
       {patient.allergies ? <Text style={styles.alert}>⚠️ Allergies / alerts: {patient.allergies}</Text> : null}
 
-      <Dropdown label="Visit type" value={visitType} onChange={setVisitType} options={VISIT_TYPES} />
+      <Dropdown label="Visit type" value={visitType} onChange={chooseVisitType} options={VISIT_TYPES} />
       <View style={styles.row2}>
         <View style={{ flex: 1 }}><Text style={styles.label}>Date</Text><TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" /></View>
         <View style={{ flex: 1 }}><Text style={styles.label}>Weight today (kg)</Text><TextInput style={styles.input} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="e.g. 24" /></View>
@@ -321,17 +401,24 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
 
       <TextInput style={[styles.input, styles.multi]} multiline placeholder="Other notes" value={notes} onChangeText={setNotes} />
 
-      <Text style={styles.label}>Photos / X-rays / lab reports</Text>
+      <Text style={styles.label}>Photos, videos, X-rays, lab reports</Text>
       {attachments.map((a, i) => (
         <View key={a.url} style={styles.rowBetween}>
+          <Text style={styles.link} onPress={() => Linking.openURL(a.url)}>{a.kind === 'video' ? '🎬' : a.kind === 'document' ? '📄' : '🖼️'}</Text>
           <TextInput style={[styles.input, { flex: 1 }]} value={a.label || ''} placeholder={`File ${i + 1} label (e.g. Left ear)`}
             onChangeText={(t) => setAttachments((xs) => xs.map((x, j) => (j === i ? { ...x, label: t } : x)))} />
           <TouchableOpacity onPress={() => setAttachments((xs) => xs.filter((_, j) => j !== i))}><Text style={styles.remove}>✕</Text></TouchableOpacity>
         </View>
       ))}
-      <TouchableOpacity style={styles.addRx} onPress={pickAttachment} disabled={uploading}>
-        {uploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.addRxText}>📎 Attach photo</Text>}
-      </TouchableOpacity>
+      {uploading ? <ActivityIndicator color={TEAL} style={{ marginBottom: 12 }} /> : (
+        <View style={styles.row3}>
+          {Platform.OS !== 'web' ? (
+            <TouchableOpacity style={[styles.addRx, { flex: 1 }]} onPress={takePhoto}><Text style={styles.addRxText}>📷 Camera</Text></TouchableOpacity>
+          ) : null}
+          <TouchableOpacity style={[styles.addRx, { flex: 1 }]} onPress={pickMedia}><Text style={styles.addRxText}>🖼️ Photo / video</Text></TouchableOpacity>
+          <TouchableOpacity style={[styles.addRx, { flex: 1 }]} onPress={pickDocument}><Text style={styles.addRxText}>📄 PDF / doc</Text></TouchableOpacity>
+        </View>
+      )}
 
       <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
         {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{visit ? 'Save changes' : 'Save visit'}</Text>}

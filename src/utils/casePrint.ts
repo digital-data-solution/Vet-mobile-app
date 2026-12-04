@@ -143,6 +143,8 @@ export function caseSummaryHtml(p: PatientLite, v: Visit, clinic?: Clinic | null
   ${para('Plan', v.plan)}
   ${para('Instructions for the owner', v.ownerInstructions)}
   ${v.followUpDate ? `<h2>Next visit</h2><div><b>${esc(fmt(v.followUpDate))}</b></div>` : ''}
+  ${v.attachments?.length ? `<h2>Attachments</h2><ul>${v.attachments.map((f, i) =>
+    `<li><a href="${esc(f.url)}">${esc(f.label || `File ${i + 1}`)}</a> (${esc(f.kind || 'file')})</li>`).join('')}</ul>` : ''}
   ${signature(clinic, v)}
   </body></html>`;
 }

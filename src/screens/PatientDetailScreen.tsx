@@ -23,6 +23,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
 import Dropdown from '../components/Dropdown';
+import WeightChart from '../components/WeightChart';
 import {
   SPECIES, SEX, VACCINES, DEWORMERS, ECTOPARASITICIDES, PREVENTIVE_KINDS, GROUP_SPECIES, breedsFor, sexLabel, sexFromLabel,
 } from '../constants/clinicalOptions';
@@ -288,6 +289,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Patient</Text></TouchableOpacity>
       </View>
 
+      <WeightChart points={patient.treatments.filter((t) => t.weightKg).map((t) => ({ date: t.date, weightKg: t.weightKg as number }))} />
+
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>💉 Vaccines · Deworming · Flea/Tick</Text>
         <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
@@ -327,7 +330,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               ? t.prescriptions.map((r, i) => <Text key={i} style={styles.entryMeta}>℞ {rxLine(r)}</Text>)
               : t.medications ? <Text style={styles.entryMeta}>Medications: {t.medications}</Text> : null}
             {t.followUpDate ? <Text style={styles.entryMeta}>🔁 Follow-up: {fmt(t.followUpDate)}</Text> : null}
-            {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>📎 {a.label || `File ${i + 1}`}</Text>)}
+            {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>{a.kind === 'video' ? '🎬' : a.kind === 'document' ? '📄' : '🖼️'} {a.label || `File ${i + 1}`}</Text>)}
             {t.notes ? <Text style={styles.entryNotes}>{t.notes}</Text> : null}
             {t.createdByName ? <Text style={styles.entryNotes}>By {t.createdByName}</Text> : null}
             <View style={styles.actionRow}>
