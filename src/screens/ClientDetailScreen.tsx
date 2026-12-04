@@ -16,11 +16,22 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  ScrollView,
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
+import Dropdown from '../components/Dropdown';
+import { SPECIES, SEX, GROUP_SPECIES, breedsFor, sexFromLabel } from '../constants/clinicalOptions';
+
+// "8 months" / "2 years" → an approximate date of birth (owners rarely know the exact date).
+function dobFromAge(years: string, months: string): string | undefined {
+  const y = parseInt(years || '0', 10) || 0; const m = parseInt(months || '0', 10) || 0;
+  if (!y && !m) return undefined;
+  const d = new Date(); d.setMonth(d.getMonth() - (y * 12 + m));
+  return d.toISOString().slice(0, 10);
+}
 
 interface Client {
   _id: string; name: string; phone?: string; email?: string; address?: string;
@@ -51,8 +62,10 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
   const [pName, setPName] = useState('');
   const [pSpecies, setPSpecies] = useState('');
   const [pBreed, setPBreed] = useState('');
-  const [pSex, setPSex] = useState<'male' | 'female' | 'unknown'>('unknown');
+  const [pSex, setPSex] = useState('Unknown');
   const [pDob, setPDob] = useState('');
+  const [pAgeY, setPAgeY] = useState(''); const [pAgeM, setPAgeM] = useState('');
+  const [pAllergies, setPAllergies] = useState(''); const [pCount, setPCount] = useState('');
   const [pWeight, setPWeight] = useState('');
   const [addingPatient, setAddingPatient] = useState(false);
 
@@ -125,7 +138,8 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
   };
 
   const openAddPatient = () => {
-    setPName(''); setPSpecies(''); setPBreed(''); setPSex('unknown'); setPDob(''); setPWeight('');
+    setPName(''); setPSpecies(''); setPBreed(''); setPSex('Unknown'); setPDob(''); setPWeight('');
+    setPAgeY(''); setPAgeM(''); setPAllergies(''); setPCount('');
     setAddOpen(true);
   };
 
@@ -136,8 +150,10 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
       const res = await businessFetch('/api/v1/practice/patients', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          clientId, name: pName.trim(), species: pSpecies, breed: pBreed, sex: pSex,
-          dob: pDob || undefined, weightKg: pWeight ? parseFloat(pWeight) : undefined,
+          clientId, name: pName.trim(), species: pSpecies, breed: pBreed, ...sexFromLabel(pSex),
+          dob: pDob || dobFromAge(pAgeY, pAgeM), weightKg: pWeight ? parseFloat(pWeight) : undefined,
+          allergies: pAllergies || undefined,
+          isGroup: !!pCount && parseInt(pCount, 10) > 1, groupCount: pCount ? parseInt(pCount, 10) : undefined,
         }),
       });
       if (res.ok && res.body?.success) {
@@ -250,20 +266,23 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
     {/* Add patient modal */}
     <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
+        <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled">
           <Text style={styles.modalTitle}>Add Patient</Text>
-          <TextInput style={styles.input} placeholder="Patient name" value={pName} onChangeText={setPName} />
-          <TextInput style={styles.input} placeholder="Species (e.g. Dog, Cat)" value={pSpecies} onChangeText={setPSpecies} />
-          <TextInput style={styles.input} placeholder="Breed" value={pBreed} onChangeText={setPBreed} />
-          <View style={styles.sexRow}>
-            {(['male', 'female', 'unknown'] as const).map((s) => (
-              <TouchableOpacity key={s} style={[styles.sexChip, pSex === s && styles.sexChipActive]} onPress={() => setPSex(s)}>
-                <Text style={[styles.sexChipText, pSex === s && styles.sexChipTextActive]}>{s === 'unknown' ? 'Unknown' : s[0].toUpperCase() + s.slice(1)}</Text>
-              </TouchableOpacity>
-            ))}
+          <TextInput style={styles.input} placeholder="Patient name (or flock / pen name)" value={pName} onChangeText={setPName} />
+          <Dropdown label="Species" value={pSpecies} onChange={(v) => { setPSpecies(v); setPBreed(''); }} options={SPECIES} placeholder="Pick species" />
+          <Dropdown label="Breed" value={pBreed} onChange={setPBreed} options={breedsFor(pSpecies)} placeholder="Pick breed" />
+          <Dropdown label="Sex" value={pSex} onChange={setPSex} options={SEX} allowFreeText={false} />
+          {GROUP_SPECIES.includes(pSpecies) ? (
+            <TextInput style={styles.input} placeholder="How many in the flock / herd / pond? (blank = one animal)" keyboardType="number-pad" value={pCount} onChangeText={setPCount} />
+          ) : null}
+          <Text style={styles.ageLabel}>Age (approximate is fine)</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Years" keyboardType="number-pad" value={pAgeY} onChangeText={setPAgeY} />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Months" keyboardType="number-pad" value={pAgeM} onChangeText={setPAgeM} />
           </View>
-          <TextInput style={styles.input} placeholder="Date of birth (YYYY-MM-DD, optional)" value={pDob} onChangeText={setPDob} />
-          <TextInput style={styles.input} placeholder="Weight (kg, optional)" keyboardType="numeric" value={pWeight} onChangeText={setPWeight} />
+          <TextInput style={styles.input} placeholder="…or exact date of birth (YYYY-MM-DD)" value={pDob} onChangeText={setPDob} />
+          <TextInput style={styles.input} placeholder="Weight (kg, optional)" keyboardType="decimal-pad" value={pWeight} onChangeText={setPWeight} />
+          <TextInput style={styles.input} placeholder="Allergies / alerts (optional)" value={pAllergies} onChangeText={setPAllergies} />
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setAddOpen(false)}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
@@ -272,7 +291,7 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
               {addingPatient ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Add Patient</Text>}
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
     </>
@@ -311,6 +330,7 @@ const styles = StyleSheet.create({
   reminderRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB', borderRadius: 10, padding: 12, marginBottom: 8, gap: 10 },
   reminderLabel: { fontSize: 13, fontWeight: '700', color: '#111827' },
   reminderSub: { fontSize: 11, color: '#6B7280', marginTop: 2 },
+  ageLabel: { fontSize: 12, fontWeight: '700', color: '#6B7280', marginBottom: 6 },
   sexRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   sexChip: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center', backgroundColor: '#F3F4F6' },
   sexChipActive: { backgroundColor: TEAL },

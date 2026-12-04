@@ -22,23 +22,30 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
+import Dropdown from '../components/Dropdown';
+import {
+  SPECIES, SEX, VACCINES, DEWORMERS, ECTOPARASITICIDES, PREVENTIVE_KINDS, GROUP_SPECIES, breedsFor, sexLabel, sexFromLabel,
+} from '../constants/clinicalOptions';
+import {
+  ageText, caseSummaryHtml, prescriptionHtml, visitWhatsAppText, whatsAppLink, vitalsList, rxLine, type Clinic, type Visit,
+} from '../utils/casePrint';
+import { printHtml, sharePdf } from '../utils/print';
 
-interface Treatment {
-  _id: string; date: string; reason?: string; diagnosis?: string;
-  treatment?: string; medications?: string; weightKg?: number; notes?: string; followUpDate?: string;
-}
+type Treatment = Visit;
 interface Vaccination {
-  _id: string; vaccineName: string; dateGiven?: string; nextDueDate?: string; notes?: string;
+  _id: string; kind?: 'vaccination' | 'deworming' | 'ectoparasite'; vaccineName: string; dateGiven?: string;
+  nextDueDate?: string; doseGiven?: string; batchNo?: string; notes?: string;
 }
 interface LabResult {
   _id: string; testName: string; sampleType?: string; results?: string; referenceRange?: string;
   status?: string; performedAt?: string; technicianName?: string; attachmentUrl?: string; notes?: string;
 }
 interface Patient {
-  _id: string; name: string; species?: string; breed?: string; sex?: string;
+  _id: string; name: string; species?: string; breed?: string; sex?: string; neutered?: boolean;
   dob?: string; weightKg?: number; color?: string; microchipId?: string; notes?: string;
+  allergies?: string; isGroup?: boolean; groupCount?: number; diet?: string;
   client?: { _id?: string; name?: string; phone?: string; email?: string };
-  treatments: Treatment[]; vaccinations: Vaccination[]; labResults?: LabResult[];
+  treatments: Treatment[]; vaccinations: Vaccination[]; labResults?: LabResult[]; clinic?: Clinic | null;
 }
 
 // Stable, human-readable patient ID derived from the record id (no migration
@@ -63,17 +70,16 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const [eBreed, setEBreed] = useState(''); const [eDob, setEDob] = useState('');
   const [eWeight, setEWeight] = useState(''); const [eColor, setEColor] = useState('');
   const [eMicrochip, setEMicrochip] = useState(''); const [eNotes, setENotes] = useState('');
+  const [eSex, setESex] = useState('Unknown'); const [eAllergies, setEAllergies] = useState('');
+  const [eGroupCount, setEGroupCount] = useState(''); const [eDiet, setEDiet] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const [txOpen, setTxOpen] = useState(false);
-  const [txReason, setTxReason] = useState(''); const [txDiagnosis, setTxDiagnosis] = useState('');
-  const [txTreatment, setTxTreatment] = useState(''); const [txMeds, setTxMeds] = useState('');
-  const [txFollowUp, setTxFollowUp] = useState(''); const [txNotes, setTxNotes] = useState('');
-  const [savingTx, setSavingTx] = useState(false);
 
   const [vxOpen, setVxOpen] = useState(false);
   const [vxName, setVxName] = useState(''); const [vxDate, setVxDate] = useState('');
   const [vxNextDue, setVxNextDue] = useState(''); const [vxNotes, setVxNotes] = useState('');
+  const [vxKind, setVxKind] = useState<'vaccination' | 'deworming' | 'ectoparasite'>('vaccination'); const [vxDose, setVxDose] = useState('');
+  const [vxBatch, setVxBatch] = useState('');
   const [savingVx, setSavingVx] = useState(false);
 
   const [lxOpen, setLxOpen] = useState(false);
@@ -104,6 +110,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     setEName(patient.name); setESpecies(patient.species || ''); setEBreed(patient.breed || '');
     setEDob(patient.dob ? patient.dob.slice(0, 10) : ''); setEWeight(patient.weightKg?.toString() || '');
     setEColor(patient.color || ''); setEMicrochip(patient.microchipId || ''); setENotes(patient.notes || '');
+    setESex(sexLabel(patient.sex, patient.neutered)); setEAllergies(patient.allergies || '');
+    setEGroupCount(patient.groupCount?.toString() || ''); setEDiet(patient.diet || '');
     setEditOpen(true);
   };
 
@@ -114,8 +122,10 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: eName.trim(), species: eSpecies, breed: eBreed, dob: eDob || undefined,
+          name: eName.trim(), species: eSpecies, breed: eBreed, dob: eDob || undefined, ...sexFromLabel(eSex),
           weightKg: eWeight ? parseFloat(eWeight) : undefined, color: eColor, microchipId: eMicrochip, notes: eNotes,
+          allergies: eAllergies, diet: eDiet,
+          isGroup: !!eGroupCount && parseInt(eGroupCount, 10) > 1, groupCount: eGroupCount ? parseInt(eGroupCount, 10) : undefined,
         }),
       });
       if (res.ok && res.body?.success) { setEditOpen(false); await fetchPatient(); }
@@ -148,42 +158,49 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  const openAddTx = () => {
-    setTxReason(''); setTxDiagnosis(''); setTxTreatment(''); setTxMeds(''); setTxFollowUp(''); setTxNotes('');
-    setTxOpen(true);
+  const openVisit = (visit?: Treatment) => {
+    if (!patient) return;
+    const { treatments, vaccinations, labResults, clinic, ...lite } = patient;
+    navigation.navigate('VisitRecord', { patient: lite, visit });
   };
 
-  const submitTx = async () => {
-    setSavingTx(true);
-    try {
-      const res = await businessFetch(`/api/v1/practice/patients/${patientId}/treatments`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reason: txReason, diagnosis: txDiagnosis, treatment: txTreatment,
-          medications: txMeds, followUpDate: txFollowUp || undefined, notes: txNotes,
-        }),
-      });
-      if (res.ok && res.body?.success) { setTxOpen(false); await fetchPatient(); }
-      else showAlert('Error', res.body?.message || 'Could not save treatment record.');
-    } catch {
-      showAlert('Error', 'Please check your connection and try again.');
-    } finally {
-      setSavingTx(false);
-    }
+  const docName = (kind: string, v: Treatment) => `${kind}-${patient?.name || 'patient'}-${(v.date || '').slice(0, 10)}.pdf`.replace(/\s+/g, '-');
+  const printVisit = (v: Treatment, kind: 'case' | 'rx', mode: 'print' | 'pdf') => {
+    if (!patient) return;
+    const html = kind === 'case' ? caseSummaryHtml(patient, v, patient.clinic) : prescriptionHtml(patient, v, patient.clinic);
+    const text = visitWhatsAppText(patient, v, patient.clinic);
+    if (mode === 'print') printHtml(html, text);
+    else sharePdf(html, docName(kind === 'case' ? 'case-summary' : 'prescription', v), text);
+  };
+  const whatsAppVisit = (v: Treatment) => {
+    if (!patient) return;
+    Linking.openURL(whatsAppLink(patient.client?.phone, visitWhatsAppText(patient, v, patient.clinic)))
+      .catch(() => showAlert('WhatsApp', 'Could not open WhatsApp on this device.'));
+  };
+  const deleteVisit = (id: string) => {
+    showAlert('Delete visit?', 'Remove this visit record? This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        const res = await businessFetch(`/api/v1/practice/treatments/${id}`, { method: 'DELETE' });
+        if (res.ok && res.body?.success) await fetchPatient();
+        else showAlert('Error', res.body?.message || 'Could not delete.');
+      } },
+    ]);
   };
 
   const openAddVx = () => {
-    setVxName(''); setVxDate(''); setVxNextDue(''); setVxNotes('');
+    setVxName(''); setVxDate(new Date().toISOString().slice(0, 10)); setVxNextDue(''); setVxNotes('');
+    setVxKind('vaccination'); setVxDose(''); setVxBatch('');
     setVxOpen(true);
   };
 
   const submitVx = async () => {
-    if (!vxName.trim()) { showAlert('Vaccine name required', 'Enter which vaccine was given.'); return; }
+    if (!vxName.trim()) { showAlert('Name required', 'Pick the vaccine or product that was given.'); return; }
     setSavingVx(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}/vaccinations`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vaccineName: vxName.trim(), dateGiven: vxDate || undefined, nextDueDate: vxNextDue || undefined, notes: vxNotes }),
+        body: JSON.stringify({ kind: vxKind, vaccineName: vxName.trim(), dateGiven: vxDate || undefined, nextDueDate: vxNextDue || undefined, doseGiven: vxDose, batchNo: vxBatch, notes: vxNotes }),
       });
       if (res.ok && res.body?.success) { setVxOpen(false); await fetchPatient(); }
       else showAlert('Error', res.body?.message || 'Could not save vaccination record.');
@@ -259,45 +276,70 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         </View>
         <Text style={styles.patientId}>ID: {patientCode(patient._id)}</Text>
         {patient.client?.name ? <Text style={styles.infoLine}>👤 Owner: {patient.client.name}{patient.client.phone ? ` · ${patient.client.phone}` : ''}</Text> : null}
-        <Text style={styles.infoLine}>{[patient.species, patient.breed, patient.sex].filter(Boolean).join(' · ') || 'No details yet'}</Text>
-        {patient.dob ? <Text style={styles.infoLine}>🎂 Born {fmt(patient.dob)}</Text> : null}
+        {patient.allergies ? <Text style={styles.allergy}>⚠️ Allergies / alerts: {patient.allergies}</Text> : null}
+        <Text style={styles.infoLine}>{[patient.species, patient.breed, patient.sex && patient.sex !== 'unknown' ? sexLabel(patient.sex, patient.neutered) : ''].filter(Boolean).join(' · ') || 'No details yet'}</Text>
+        {patient.isGroup && patient.groupCount ? <Text style={styles.infoLine}>🐔 Flock / herd: {patient.groupCount}</Text> : null}
+        {patient.dob ? <Text style={styles.infoLine}>🎂 Born {fmt(patient.dob)} ({ageText(patient.dob)})</Text> : null}
         {patient.weightKg ? <Text style={styles.infoLine}>⚖️ {patient.weightKg} kg</Text> : null}
         {patient.color ? <Text style={styles.infoLine}>🎨 {patient.color}</Text> : null}
         {patient.microchipId ? <Text style={styles.infoLine}>🔖 Microchip: {patient.microchipId}</Text> : null}
+        {patient.diet ? <Text style={styles.infoLine}>🍽️ Diet: {patient.diet}</Text> : null}
         {patient.notes ? <Text style={styles.notes}>{patient.notes}</Text> : null}
         <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Patient</Text></TouchableOpacity>
       </View>
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>💉 Vaccinations</Text>
+        <Text style={styles.sectionTitle}>💉 Vaccines · Deworming · Flea/Tick</Text>
         <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
       </View>
       {patient.vaccinations.length === 0 ? (
         <Text style={styles.empty}>No vaccination records yet.</Text>
       ) : patient.vaccinations.map((v) => (
         <View key={v._id} style={styles.entryCard}>
-          <Text style={styles.entryTitle}>{v.vaccineName}</Text>
-          <Text style={styles.entryMeta}>Given {fmt(v.dateGiven)}{v.nextDueDate ? ` · Next due ${fmt(v.nextDueDate)}` : ''}</Text>
+          <Text style={styles.entryTitle}>{v.kind === 'deworming' ? '🪱 ' : v.kind === 'ectoparasite' ? '🐜 ' : '💉 '}{v.vaccineName}{v.doseGiven ? ` · ${v.doseGiven}` : ''}</Text>
+          <Text style={styles.entryMeta}>Given {fmt(v.dateGiven)}{v.nextDueDate ? ` · Next due ${fmt(v.nextDueDate)}` : ''}{v.batchNo ? ` · Batch ${v.batchNo}` : ''}</Text>
           {v.notes ? <Text style={styles.entryNotes}>{v.notes}</Text> : null}
         </View>
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>📋 Treatment History</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={openAddTx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>📋 Visits & Treatment</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={() => openVisit()}><Text style={styles.addBtnText}>+ New visit</Text></TouchableOpacity>
       </View>
       {patient.treatments.length === 0 ? (
-        <Text style={styles.empty}>No treatment records yet.</Text>
-      ) : patient.treatments.map((t) => (
-        <View key={t._id} style={styles.entryCard}>
-          <Text style={styles.entryTitle}>{t.reason || 'Visit'} · {fmt(t.date)}</Text>
-          {t.diagnosis ? <Text style={styles.entryMeta}>Diagnosis: {t.diagnosis}</Text> : null}
-          {t.treatment ? <Text style={styles.entryMeta}>Treatment: {t.treatment}</Text> : null}
-          {t.medications ? <Text style={styles.entryMeta}>Medications: {t.medications}</Text> : null}
-          {t.followUpDate ? <Text style={styles.entryMeta}>🔁 Follow-up: {fmt(t.followUpDate)}</Text> : null}
-          {t.notes ? <Text style={styles.entryNotes}>{t.notes}</Text> : null}
-        </View>
-      ))}
+        <Text style={styles.empty}>No visits yet. Tap “+ New visit” to record a consultation.</Text>
+      ) : patient.treatments.map((t) => {
+        const vit = vitalsList(t.vitals);
+        const abnormal = (t.systemExams || []).filter((e) => e.finding === 'abnormal');
+        return (
+          <View key={t._id} style={styles.entryCard}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.entryTitle, { flex: 1 }]}>{t.reason || t.visitType || 'Visit'} · {fmt(t.date)}</Text>
+              <TouchableOpacity onPress={() => openVisit(t)}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
+            </View>
+            {t.weightKg ? <Text style={styles.entryMeta}>⚖️ {t.weightKg} kg</Text> : null}
+            {vit.length ? <Text style={styles.entryMeta}>🩺 {vit.join(' · ')}</Text> : null}
+            {abnormal.map((e) => <Text key={e.system} style={styles.entryMeta}>• {e.system}: {e.notes || 'abnormal'}</Text>)}
+            {t.differentials?.length ? <Text style={styles.entryMeta}>DDx: {t.differentials.join(', ')}</Text> : null}
+            {t.diagnosis ? <Text style={styles.entryMeta}>Diagnosis{t.diagnosisStatus ? ` (${t.diagnosisStatus})` : ''}: {t.diagnosis}</Text> : null}
+            {t.treatment ? <Text style={styles.entryMeta}>Treatment: {t.treatment}</Text> : null}
+            {t.prescriptions?.length
+              ? t.prescriptions.map((r, i) => <Text key={i} style={styles.entryMeta}>℞ {rxLine(r)}</Text>)
+              : t.medications ? <Text style={styles.entryMeta}>Medications: {t.medications}</Text> : null}
+            {t.followUpDate ? <Text style={styles.entryMeta}>🔁 Follow-up: {fmt(t.followUpDate)}</Text> : null}
+            {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>📎 {a.label || `File ${i + 1}`}</Text>)}
+            {t.notes ? <Text style={styles.entryNotes}>{t.notes}</Text> : null}
+            {t.createdByName ? <Text style={styles.entryNotes}>By {t.createdByName}</Text> : null}
+            <View style={styles.actionRow}>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'pdf')}><Text style={styles.actText}>📄 Case PDF</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'rx', 'pdf')}><Text style={styles.actText}>℞ Prescription</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>🖨️ Print</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.actBtn, { borderColor: '#25D366' }]} onPress={() => whatsAppVisit(t)}><Text style={[styles.actText, { color: '#128C7E' }]}>WhatsApp owner</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => deleteVisit(t._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
+            </View>
+          </View>
+        );
+      })}
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>🧪 Lab Results</Text>
@@ -329,12 +371,18 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         <ScrollView style={styles.modalCard}>
           <Text style={styles.modalTitle}>Edit Patient</Text>
           <TextInput style={styles.input} placeholder="Patient name" value={eName} onChangeText={setEName} />
-          <TextInput style={styles.input} placeholder="Species" value={eSpecies} onChangeText={setESpecies} />
-          <TextInput style={styles.input} placeholder="Breed" value={eBreed} onChangeText={setEBreed} />
+          <Dropdown label="Species" value={eSpecies} onChange={(v) => { setESpecies(v); setEBreed(''); }} options={SPECIES} placeholder="Pick species" />
+          <Dropdown label="Breed" value={eBreed} onChange={setEBreed} options={breedsFor(eSpecies)} placeholder="Pick breed" />
+          <Dropdown label="Sex" value={eSex} onChange={setESex} options={SEX} allowFreeText={false} />
+          {GROUP_SPECIES.includes(eSpecies) ? (
+            <TextInput style={styles.input} placeholder="Number in flock / herd / pond (leave blank for one animal)" keyboardType="number-pad" value={eGroupCount} onChangeText={setEGroupCount} />
+          ) : null}
           <TextInput style={styles.input} placeholder="Date of birth (YYYY-MM-DD)" value={eDob} onChangeText={setEDob} />
           <TextInput style={styles.input} placeholder="Weight (kg)" keyboardType="numeric" value={eWeight} onChangeText={setEWeight} />
           <TextInput style={styles.input} placeholder="Color/markings" value={eColor} onChangeText={setEColor} />
           <TextInput style={styles.input} placeholder="Microchip ID" value={eMicrochip} onChangeText={setEMicrochip} />
+          <TextInput style={[styles.input, { borderColor: '#FCA5A5' }]} placeholder="Allergies / alerts (e.g. penicillin, aggressive, MDR1+)" value={eAllergies} onChangeText={setEAllergies} />
+          <TextInput style={styles.input} placeholder="Diet / feed" value={eDiet} onChangeText={setEDiet} />
           <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={eNotes} onChangeText={setENotes} />
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditOpen(false)}><Text style={styles.cancelBtnText}>Cancel</Text></TouchableOpacity>
@@ -346,34 +394,32 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       </View>
     </Modal>
 
-    {/* Add treatment modal */}
-    <Modal visible={txOpen} transparent animationType="slide" onRequestClose={() => setTxOpen(false)}>
-      <View style={styles.modalOverlay}>
-        <ScrollView style={styles.modalCard}>
-          <Text style={styles.modalTitle}>New Treatment Record</Text>
-          <TextInput style={styles.input} placeholder="Reason for visit" value={txReason} onChangeText={setTxReason} />
-          <TextInput style={styles.input} placeholder="Diagnosis" value={txDiagnosis} onChangeText={setTxDiagnosis} />
-          <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Treatment given" multiline value={txTreatment} onChangeText={setTxTreatment} />
-          <TextInput style={styles.input} placeholder="Medications" value={txMeds} onChangeText={setTxMeds} />
-          <TextInput style={styles.input} placeholder="Follow-up due (YYYY-MM-DD, optional)" value={txFollowUp} onChangeText={setTxFollowUp} />
-          <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={txNotes} onChangeText={setTxNotes} />
-          <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setTxOpen(false)}><Text style={styles.cancelBtnText}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.confirmBtn} disabled={savingTx} onPress={submitTx}>
-              {savingTx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </View>
-    </Modal>
-
     {/* Add vaccination modal */}
     <Modal visible={vxOpen} transparent animationType="slide" onRequestClose={() => setVxOpen(false)}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>New Vaccination Record</Text>
-          <TextInput style={styles.input} placeholder="Vaccine name" value={vxName} onChangeText={setVxName} />
+        <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled">
+          <Text style={styles.modalTitle}>New Preventive Care Record</Text>
+          <View style={styles.statusRow}>
+            {PREVENTIVE_KINDS.map((k) => (
+              <TouchableOpacity key={k.value} style={[styles.statusChip, vxKind === k.value && { backgroundColor: TEAL, borderColor: TEAL }]} onPress={() => { setVxKind(k.value); setVxName(''); }}>
+                <Text style={[styles.statusChipText, vxKind === k.value && { color: '#fff' }]}>{k.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Dropdown label={vxKind === 'vaccination' ? 'Vaccine' : 'Product'} value={vxName} onChange={setVxName}
+            options={vxKind === 'vaccination' ? VACCINES : vxKind === 'deworming' ? DEWORMERS : ECTOPARASITICIDES} placeholder="Pick or type" />
+          <TextInput style={styles.input} placeholder="Dose given (e.g. 1 tab, 2 ml) — optional" value={vxDose} onChangeText={setVxDose} />
+          {vxKind === 'vaccination' ? <TextInput style={styles.input} placeholder="Batch / lot no. (optional)" value={vxBatch} onChangeText={setVxBatch} /> : null}
           <TextInput style={styles.input} placeholder="Date given (YYYY-MM-DD)" value={vxDate} onChangeText={setVxDate} />
+          <Text style={styles.fieldLabel}>Next due (owner + you get a reminder)</Text>
+          <View style={styles.statusRow}>
+            {[['2 wks', 14], ['3 wks', 21], ['1 mo', 30], ['3 mo', 91], ['6 mo', 182], ['1 yr', 365]].map(([l, d]) => (
+              <TouchableOpacity key={l as string} style={styles.statusChip} onPress={() => {
+                const base = vxDate ? new Date(vxDate) : new Date();
+                setVxNextDue(new Date(base.getTime() + (d as number) * 86400000).toISOString().slice(0, 10));
+              }}><Text style={styles.statusChipText}>{l}</Text></TouchableOpacity>
+            ))}
+          </View>
           <TextInput style={styles.input} placeholder="Next due date (YYYY-MM-DD, optional)" value={vxNextDue} onChangeText={setVxNextDue} />
           <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={vxNotes} onChangeText={setVxNotes} />
           <View style={styles.modalActions}>
@@ -382,7 +428,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               {savingVx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </View>
     </Modal>
 
@@ -463,6 +509,10 @@ const styles = StyleSheet.create({
   statusPill: { fontSize: 10, fontWeight: '900', borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   attachLink: { color: TEAL, fontWeight: '700', fontSize: 13, marginTop: 6 },
   deleteSmall: { color: '#B91C1C', fontWeight: '700', fontSize: 12, marginTop: 6 },
+  allergy: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', color: '#991B1B', fontWeight: '800', padding: 8, borderRadius: 8, marginBottom: 6 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' },
+  actBtn: { borderWidth: 1, borderColor: TEAL, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6 },
+  actText: { color: TEAL, fontWeight: '800', fontSize: 12 },
   fieldLabel: { fontSize: 12, fontWeight: '700', color: '#6B7280', marginBottom: 6 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   statusChip: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#fff' },

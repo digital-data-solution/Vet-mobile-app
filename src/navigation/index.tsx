@@ -65,6 +65,7 @@ import ClinicalScreen               from '../screens/ClinicalScreen';
 import PracticeUpgradeScreen        from '../screens/PracticeUpgradeScreen';
 import ClientDetailScreen           from '../screens/ClientDetailScreen';
 import PatientDetailScreen          from '../screens/PatientDetailScreen';
+import VisitRecordScreen            from '../screens/VisitRecordScreen';
 import BusinessScreen               from '../screens/BusinessScreen';
 import InventoryScreen              from '../screens/InventoryScreen';
 import ProductDetailScreen          from '../screens/ProductDetailScreen';
@@ -165,6 +166,7 @@ export type RootStackParamList = {
   PracticeUpgrade:        undefined;
   ClientDetail:           { clientId: string; client?: any };
   PatientDetail:          { patientId: string };
+  VisitRecord:            { patient: any; visit?: any };
   Business:               undefined;
   Inventory:              undefined;
   ProductDetail:          { productId: string };
@@ -739,6 +741,7 @@ export default function AppNavigator() {
                 <RootStack.Screen name="Clinical"        component={ClinicalScreen}        options={{ headerShown: true, title: 'Ward · Surgery · Grooming' }} />
                 <RootStack.Screen name="ClientDetail"    component={ClientDetailScreen}    options={{ headerShown: true, title: 'Client' }} />
                 <RootStack.Screen name="PatientDetail"   component={PatientDetailScreen}   options={{ headerShown: true, title: 'Patient' }} />
+                <RootStack.Screen name="VisitRecord"     component={VisitRecordScreen}     options={{ headerShown: true, title: 'Visit Record' }} />
                 <RootStack.Screen name="PracticeUpgrade" component={PracticeUpgradeScreen} options={{ headerShown: true, title: 'Practice Records' }} />
                 <RootStack.Screen name="BusinessUpgrade" component={BusinessUpgradeScreen} options={{ headerShown: true, title: 'Business Suite' }} />
                 <RootStack.Screen name="PaystackWebView" component={PaystackWebView}       options={{ headerShown: false }} />
@@ -896,6 +899,11 @@ export default function AppNavigator() {
                   name="PatientDetail"
                   component={PatientDetailScreen}
                   options={{ headerShown: true, title: 'Patient' }}
+                />
+                <RootStack.Screen
+                  name="VisitRecord"
+                  component={VisitRecordScreen}
+                  options={{ headerShown: true, title: 'Visit Record' }}
                 />
                 <RootStack.Screen
                   name="ProfessionalOnboarding"
