@@ -256,7 +256,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
       <View style={styles.field}><Text style={styles.label}>{t('settings.receiptPrefix')}</Text>
         <TextInput style={styles.input} value={p.receiptPrefix || ''} onChangeText={set('receiptPrefix')} placeholder="HP  (→ HP-ABC123)" placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>How clients pay (printed when a balance is owed)</Text>
-        <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder="e.g. OPay · account number · account name" placeholderTextColor="#9CA3AF" /></View>
+        <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder="e.g. Bank name · account / IBAN · account name" placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.footerNote')}</Text>
         <TextInput style={styles.input} value={p.footerNote || ''} onChangeText={set('footerNote')} placeholder={t('receipt.thankYou')} placeholderTextColor="#9CA3AF" /></View>
 

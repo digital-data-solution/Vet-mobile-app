@@ -2,6 +2,7 @@
  * InventoryScreen.tsx — product list with live stock counts, search, low-stock
  * filter, and an add-product modal. Tap a product to manage its stock & history.
  */
+import { money } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -120,7 +121,7 @@ export default function InventoryScreen({ navigation }: Props) {
       <Pressable style={styles.row} onPress={() => navigation.navigate('ProductDetail', { productId: item._id })}>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.meta}>₦{item.sellPrice.toLocaleString()}{item.category ? ` · ${item.category}` : ''}</Text>
+          <Text style={styles.meta}>{money(item.sellPrice)}{item.category ? ` · ${item.category}` : ''}</Text>
           <View style={styles.tagRow}>
             {item.sku ? <Text style={styles.skuTag}>{item.sku}</Text> : null}
             {item.trackBatches ? <Text style={styles.batchTag}>📅 batches</Text> : null}

@@ -20,7 +20,7 @@ import {
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { downloadCsv } from '../utils/print';
-import { money as naira } from '../utils/money';
+import { money as naira, getCurrencySymbol } from '../utils/money';
 const todayStr = () => new Date(Date.now() + 60 * 60000).toISOString().slice(0, 10); // WAT
 const monthStr = () => todayStr().slice(0, 7);
 const shiftDay = (d: string, delta: number) => {
@@ -255,10 +255,10 @@ export default function DayReportScreen({ navigation }: Props) {
             <Text style={styles.modalTitle}>Close {date === todayStr() ? 'today' : date}</Text>
             <Text style={styles.modalHint}>Count the till and sign off. Cash sales today: {naira(day?.byMethod?.cash || 0)}.</Text>
 
-            <Text style={styles.fieldLabel}>Opening float (₦)</Text>
+            <Text style={styles.fieldLabel}>Opening float ({getCurrencySymbol()})</Text>
             <TextInput style={styles.input} value={openingFloat} onChangeText={setOpeningFloat} keyboardType="numeric" placeholder="0" placeholderTextColor="#9CA3AF" />
 
-            <Text style={styles.fieldLabel}>Cash counted in drawer (₦)</Text>
+            <Text style={styles.fieldLabel}>Cash counted in drawer ({getCurrencySymbol()})</Text>
             <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="numeric" placeholder="Count the cash" placeholderTextColor="#9CA3AF" />
 
             <View style={styles.reconRow}><Text style={styles.reconLbl}>Expected cash</Text><Text style={styles.reconVal}>{naira(expectedCash)}</Text></View>
@@ -272,7 +272,7 @@ export default function DayReportScreen({ navigation }: Props) {
             )}
 
             <Text style={styles.fieldLabel}>Note (optional)</Text>
-            <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="e.g. ₦500 taken for fuel" placeholderTextColor="#9CA3AF" />
+            <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="e.g. 50 taken for fuel" placeholderTextColor="#9CA3AF" />
 
             <TouchableOpacity style={styles.btnPrimaryWide} onPress={submitClose} disabled={closing}>
               {closing ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>Sign off & Close</Text>}

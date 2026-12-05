@@ -3,6 +3,7 @@
  * mandatory reason — the theft-control path), edit details, archive, and the
  * product's own movement history.
  */
+import { money } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -157,7 +158,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <View style={styles.head}>
         <Text style={styles.name}>{product.name}</Text>
-        <Text style={styles.price}>₦{product.sellPrice.toLocaleString()}{product.unit ? ` / ${product.unit}` : ''}</Text>
+        <Text style={styles.price}>{money(product.sellPrice)}{product.unit ? ` / ${product.unit}` : ''}</Text>
         {product.category ? <Text style={styles.cat}>{product.category}</Text> : null}
         <View style={styles.codeRow}>
           {product.sku ? <Text style={styles.codeTag}>SKU {product.sku}</Text> : null}
