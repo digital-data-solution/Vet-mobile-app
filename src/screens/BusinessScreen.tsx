@@ -14,6 +14,7 @@ import {
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { money, setCurrencySymbol } from '../utils/money';
+import { useAuth } from '../navigation';
 import {
   ActiveRep, getActiveRep, loadActiveRep, setActiveRep,
   StaffAuth, getStaffSession, loadStaffSession, clearStaffSession,
@@ -105,6 +106,7 @@ export default function BusinessScreen({ navigation }: Props) {
 
   // Permission-scoped visibility. In owner mode (no staff session) everything shows.
   // A trial-link session is the owner of its demo business, not a staff member.
+  const { businessOnly, signOut } = useAuth();
   const isTrial = !!staffAuth?.trial;
   const isStaff = !!staffAuth && !isTrial;
   const trialDays = staffAuth?.trialExpiresAt ? Math.max(0, Math.ceil((new Date(staffAuth.trialExpiresAt).getTime() - Date.now()) / 86400000)) : 0;
@@ -134,6 +136,11 @@ export default function BusinessScreen({ navigation }: Props) {
             <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>Exit trial</Text>
           </Pressable>
         </View>
+      ) : null}
+      {businessOnly ? (
+        <Pressable onPress={() => signOut()} style={{ alignSelf: 'flex-end', marginBottom: 8 }}>
+          <Text style={{ color: '#6B7280', fontWeight: '700' }}>Sign out</Text>
+        </Pressable>
       ) : null}
       {/* Signed-in bar: staff mode (own device) vs owner mode (shared device + PIN switch) */}
       {isStaff ? (

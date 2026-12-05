@@ -86,6 +86,7 @@ import DayReportScreen              from '../screens/DayReportScreen';
 import ReceiptSettingsScreen        from '../screens/ReceiptSettingsScreen';
 import StaffLoginScreen             from '../screens/StaffLoginScreen';
 import TrialScreen                  from '../screens/TrialScreen';
+import BusinessSuiteScreen          from '../screens/BusinessSuiteScreen';
 import EmailVerifiedScreen          from '../screens/EmailVerifiedScreen';
 import ConversationsScreen          from '../screens/ConversationsScreen';
 import ChatScreen                   from '../screens/ChatScreen';
@@ -116,6 +117,7 @@ type UserRole =
 type AuthContextType = {
   session:         Session | null;
   userRole:        UserRole;
+  businessOnly?:   boolean;
   isAuthenticated: boolean;
   signOut:         () => Promise<void>;
   refreshRole:     () => Promise<void>;
@@ -195,6 +197,7 @@ export type RootStackParamList = {
   ReceiptSettings:        undefined;
   StaffLogin:             undefined;
   Trial:                  { code: string };
+  BusinessSuiteHome:      undefined;
   ProfessionalOnboarding: { role?: string } | undefined;
   KennelOnboarding:       undefined;
   ShopOnboarding:         undefined;
@@ -235,6 +238,7 @@ const Tab       = createBottomTabNavigator<TabParamList>();
 // ─────────────────────────────────────────────────────────────────────────────
 const PUBLIC_WEB_PATHS = [
   '/trial',
+  '/business-suite',
   '/auth/callback',
   '/auth/login',
   '/auth/register',
@@ -309,6 +313,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       EmailVerified: 'auth/callback',
       Trial:         { path: 'trial/:code', parse: { code: String } },
+      BusinessSuiteHome: 'business-suite',
       Auth:          'auth/login',
       Register:      'auth/register',
       PrivacyPolicy: 'privacy-policy',
@@ -551,7 +556,11 @@ export default function AppNavigator() {
   // on this browser (Exit trial on the Business hub returns to that account).
   const [trialSession, setTrialSession] = useState(false);
   const staffMode = hasStaffSession && (!isAuthenticated || trialSession);
-  const ownerMode = isAuthenticated && !staffMode;
+  // Business-only accounts (signed up at /business-suite) see just the Business
+  // Suite — same screens as staff mode, as the owner.
+  const [businessOnlyFlag, setBusinessOnlyFlag] = useState(false);
+  const bizOnly = isAuthenticated && !staffMode && (businessOnlyFlag || !!session?.user?.user_metadata?.businessOnly);
+  const ownerMode = isAuthenticated && !staffMode && !bizOnly;
 
   const fetchRoleFromBackend = useCallback(async (currentSession: Session | null) => {
     if (!currentSession) {
@@ -565,6 +574,7 @@ export default function AppNavigator() {
       if (res.ok) {
         const json = await res.json();
         setUserRole((json?.user?.role as UserRole) ?? null);
+        setBusinessOnlyFlag(!!json?.user?.businessOnly);
       } else {
         setUserRole((currentSession.user?.user_metadata?.role as UserRole) ?? 'pet_owner');
       }
@@ -707,15 +717,15 @@ export default function AppNavigator() {
   if (loading) return <LoadingScreen />;
 
   return (
-    <AuthContext.Provider value={{ session, userRole, isAuthenticated, signOut, refreshRole, refreshSession, unreadCount, setUnreadCount }}>
+    <AuthContext.Provider value={{ session, userRole, businessOnly: bizOnly, isAuthenticated, signOut, refreshRole, refreshSession, unreadCount, setUnreadCount }}>
       <NavigationErrorBoundary>
         <View style={{ flex: 1 }}>
           <OfflineBanner />
         <NavigationContainer linking={linking}>
           <RootStack.Navigator
-            key={ownerMode ? 'owner' : staffMode ? 'staff' : 'public'}
+            key={ownerMode ? 'owner' : bizOnly ? 'biz' : staffMode ? 'staff' : 'public'}
             screenOptions={{ headerShown: false }}
-            initialRouteName={ownerMode ? 'MainTabs' : staffMode ? 'Business' : 'Auth'}
+            initialRouteName={ownerMode ? 'MainTabs' : (staffMode || bizOnly) ? 'Business' : 'Auth'}
           >
             <RootStack.Screen name="Auth"     component={AuthScreen} />
             <RootStack.Screen name="Register" component={RegisterScreen} />
@@ -745,10 +755,11 @@ export default function AppNavigator() {
               options={{ headerShown: false }}
             />
             {!staffMode && <RootStack.Screen name="Trial" component={TrialScreen} options={{ headerShown: false }} />}
+            {!staffMode && !bizOnly && !ownerMode && <RootStack.Screen name="BusinessSuiteHome" component={BusinessSuiteScreen} options={{ headerShown: false, title: 'Business Suite' }} />}
 
             {/* Staff-mode: a staff member signed in on their own phone gets only
                 the permission-scoped Business Suite screens. */}
-            {staffMode && (
+            {(staffMode || bizOnly) && (
               <>
                 <RootStack.Screen name="Business"        component={BusinessScreen}        options={{ headerShown: true, title: 'Business Suite' }} />
                 <RootStack.Screen name="Inventory"       component={InventoryScreen}       options={{ headerShown: true, title: 'Inventory' }} />
