@@ -9,12 +9,13 @@
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { printHtml, sharePdf, emailInvoice, shareText, esc } from '../utils/print';
 import { money as fmtMoney, setCurrencySymbol } from '../utils/money';
+import { whatsAppLink } from '../utils/casePrint';
 
 interface Item { productName: string; quantity: number; unitPrice: number; lineTotal: number; }
 interface Sale {
@@ -28,7 +29,15 @@ interface Business {
   headerName?: string | null; logoUrl?: string | null; addressLine?: string | null;
   phone?: string | null; email?: string | null; footerNote?: string | null;
   currency?: string | null; currencySymbol?: string | null; locale?: string | null;
+  paymentDetails?: string | null; vetName?: string | null; vcnNumber?: string | null;
 }
+interface PatientInfo { name: string; species?: string | null; breed?: string | null }
+
+// "5 Dec 2026, 09:53" — never 12/5/2026, which reads as 12 May in Nigeria.
+export const fmtWhen = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtDay = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const METHOD: Record<string, string> = { cash: 'Cash', transfer: 'Transfer', card: 'Card / POS', wallet: 'Wallet', credit: 'Pay later' };
+const methodLabel = (m?: string) => (m ? METHOD[m] || m : '');
 interface Props { route: any; navigation: any; }
 
 const naira = (n: number) => fmtMoney(n);
@@ -46,6 +55,7 @@ export default function ReceiptScreen({ route }: Props) {
   const [business, setBusiness] = useState<Business>({});
   const [receiptNo, setReceiptNo] = useState('');
   const [sale, setSale] = useState<Sale | null>(null);
+  const [patient, setPatient] = useState<PatientInfo | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +66,7 @@ export default function ReceiptScreen({ route }: Props) {
         setBusiness(biz);
         setReceiptNo(res.body.data.receiptNo || '');
         setSale(res.body.data.sale || null);
+        setPatient(res.body.data.patient || null);
       } else {
         showAlert('Not found', res.body?.message || 'This receipt could not be loaded.');
       }
@@ -63,6 +74,16 @@ export default function ReceiptScreen({ route }: Props) {
   }, [saleId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const balance = sale ? balanceOf(sale) : 0;
+  const paidSoFar = sale ? (sale.amountPaid ?? sale.total) : 0;
+  // A bill with money still owed is an INVOICE; once settled it's a RECEIPT.
+  const docTitle = balance > 0 ? 'INVOICE' : 'RECEIPT';
+  const stamp = balance <= 0 ? 'PAID' : paidSoFar > 0 ? 'PART PAID' : 'UNPAID';
+  const stampColor = balance <= 0 ? '#059669' : '#B91C1C';
+  const patientLine = patient ? `${patient.name}${patient.species ? ` (${[patient.species, patient.breed].filter(Boolean).join(' · ')})` : ''}` : '';
+  const payments = sale?.payments || [];
+  const showPayments = payments.length > 1 || (payments.length === 1 && balance > 0);
 
   const buildHtml = (): string => {
     if (!sale) return '';
@@ -74,7 +95,7 @@ export default function ReceiptScreen({ route }: Props) {
         <td class="r">${naira(i.unitPrice)}</td>
         <td class="r">${naira(i.lineTotal)}</td>
       </tr>`).join('');
-    const when = new Date(sale.createdAt).toLocaleString();
+    const when = fmtWhen(sale.createdAt);
     return `<!doctype html><html><head><meta charset="utf-8"/>
       <meta name="viewport" content="width=device-width,initial-scale=1"/>
       <title>Receipt ${esc(receiptNo)}</title>
@@ -96,6 +117,10 @@ export default function ReceiptScreen({ route }: Props) {
         .grand { font-size:18px; font-weight:800; border-top:2px solid #111; margin-top:4px; padding-top:8px; }
         .foot { text-align:center; margin-top:20px; font-size:12px; color:#555; }
         .pill { display:inline-block; border:1px solid #ccc; border-radius:12px; padding:2px 10px; font-size:11px; text-transform:uppercase; }
+        .doc { font-size:13px; letter-spacing:2px; font-weight:800; margin-top:10px; }
+        .stamp { display:inline-block; border:2px solid ${stampColor}; color:${stampColor}; border-radius:6px; padding:2px 10px; font-weight:900; font-size:12px; margin-top:6px; }
+        .pay { margin-top:12px; border:1px dashed #999; border-radius:8px; padding:8px; font-size:12px; }
+        .small { font-size:12px; }
       </style></head><body><div class="wrap">
         <div class="center">
           ${b.logoUrl ? `<img class="logo" src="${esc(b.logoUrl)}"/>` : ''}
@@ -103,8 +128,10 @@ export default function ReceiptScreen({ route }: Props) {
           ${b.addressLine ? `<div class="muted">${esc(b.addressLine)}</div>` : ''}
           ${b.phone ? `<div class="muted">${esc(b.phone)}</div>` : ''}
           ${b.email ? `<div class="muted">${esc(b.email)}</div>` : ''}
-          <div class="rno">Receipt: ${esc(receiptNo)}</div>
+          <div class="doc">${docTitle}</div>
+          <div class="rno">No: ${esc(receiptNo)}</div>
           <div class="muted">${esc(when)}</div>
+          <div class="stamp">${stamp}</div>
         </div>
         <table>
           <thead><tr><th>Item</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead>
@@ -114,11 +141,14 @@ export default function ReceiptScreen({ route }: Props) {
           <div><span>Subtotal</span><span>${naira(sale.subtotal)}</span></div>
           ${sale.discount ? `<div><span>Discount</span><span>-${naira(sale.discount)}</span></div>` : ''}
           <div class="grand"><span>TOTAL</span><span>${naira(sale.total)}</span></div>
-          ${balanceOf(sale) > 0 ? `<div><span>Paid</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand"><span>BALANCE DUE</span><span>${naira(balanceOf(sale))}</span></div>` : ''}
-          <div style="margin-top:8px"><span>Payment</span><span class="pill">${esc(sale.paymentMethod)}</span></div>
-          ${sale.staffName ? `<div><span>Served by</span><span>${esc(sale.staffName)}</span></div>` : ''}
-          ${sale.customerName ? `<div><span>Customer</span><span>${esc(sale.customerName)}</span></div>` : ''}
+          ${showPayments ? payments.map((p) => `<div class="small"><span>Paid ${esc(fmtDay(p.at))} · ${esc(methodLabel(p.method))}</span><span>${naira(p.amount)}</span></div>`).join('') : ''}
+          ${balance > 0 ? `<div><span>Total paid</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>BALANCE DUE</span><span>${naira(balance)}</span></div>` : ''}
+          ${!showPayments ? `<div style="margin-top:8px"><span>Payment</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
+          ${sale.customerName ? `<div><span>Client</span><span>${esc(sale.customerName)}</span></div>` : ''}
+          ${patientLine ? `<div><span>Patient</span><span>${esc(patientLine)}</span></div>` : ''}
+          ${b.vetName ? `<div><span>Attending vet</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>Served by</span><span>${esc(sale.staffName)}</span></div>` : ''}
         </div>
+        ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>How to pay the balance:</b><br/>${esc(b.paymentDetails)}</div>` : ''}
         <div class="foot">${esc(b.footerNote || 'Thank you for your patronage!')}</div>
       </div></body></html>`;
   };
@@ -128,20 +158,25 @@ export default function ReceiptScreen({ route }: Props) {
     const b = business;
     const L: string[] = [];
     L.push((b.headerName || 'SALES RECEIPT').toUpperCase());
+    L.push(`${docTitle} — ${stamp}`);
     if (b.addressLine) L.push(b.addressLine);
     if (b.phone) L.push(b.phone);
-    L.push(`Receipt: ${receiptNo}`);
-    L.push(new Date(sale.createdAt).toLocaleString());
+    L.push(`No: ${receiptNo}`);
+    L.push(fmtWhen(sale.createdAt));
+    if (sale.customerName) L.push(`Client: ${sale.customerName}`);
+    if (patientLine) L.push(`Patient: ${patientLine}`);
     L.push('------------------------------');
     linesOf(sale).forEach((i) => L.push(`${i.quantity} x ${i.productName}  ${naira(i.lineTotal)}`));
     L.push('------------------------------');
     L.push(`Subtotal: ${naira(sale.subtotal)}`);
     if (sale.discount) L.push(`Discount: -${naira(sale.discount)}`);
     L.push(`TOTAL: ${naira(sale.total)}`);
-    if (balanceOf(sale) > 0) { L.push(`Paid: ${naira(sale.amountPaid || 0)}`); L.push(`BALANCE DUE: ${naira(balanceOf(sale))}`); }
-    L.push(`Payment: ${sale.paymentMethod}`);
-    if (sale.staffName) L.push(`Served by: ${sale.staffName}`);
-    if (sale.customerName) L.push(`Customer: ${sale.customerName}`);
+    if (showPayments) payments.forEach((p) => L.push(`Paid ${fmtDay(p.at)} (${methodLabel(p.method)}): ${naira(p.amount)}`));
+    else L.push(`Payment: ${methodLabel(sale.paymentMethod)}`);
+    if (balance > 0) { L.push(`Total paid: ${naira(sale.amountPaid || 0)}`); L.push(`BALANCE DUE: ${naira(balance)}`); }
+    if (b.vetName) L.push(`Attending vet: ${b.vetName}${b.vcnNumber ? ` (VCN ${b.vcnNumber})` : ''}`);
+    else if (sale.staffName) L.push(`Served by: ${sale.staffName}`);
+    if (balance > 0 && b.paymentDetails) { L.push(''); L.push(`How to pay the balance: ${b.paymentDetails}`); }
     L.push('');
     L.push(b.footerNote || 'Thank you for your patronage!');
     return L.join('\n');
@@ -159,8 +194,10 @@ export default function ReceiptScreen({ route }: Props) {
           {business.addressLine ? <Text style={styles.muted}>{business.addressLine}</Text> : null}
           {business.phone ? <Text style={styles.muted}>{business.phone}</Text> : null}
           {business.email ? <Text style={styles.muted}>{business.email}</Text> : null}
-          <Text style={styles.rno}>Receipt: {receiptNo}</Text>
-          <Text style={styles.muted}>{new Date(sale.createdAt).toLocaleString()}</Text>
+          <Text style={styles.docTitle}>{docTitle}</Text>
+          <Text style={styles.rno}>No: {receiptNo}</Text>
+          <Text style={styles.muted}>{fmtWhen(sale.createdAt)}</Text>
+          <Text style={[styles.stamp, { color: stampColor, borderColor: stampColor }]}>{stamp}</Text>
 
           <View style={styles.hr} />
           {linesOf(sale).map((i, idx) => (
@@ -174,16 +211,24 @@ export default function ReceiptScreen({ route }: Props) {
           <View style={styles.totRow}><Text style={styles.totLbl}>Subtotal</Text><Text style={styles.totVal}>{naira(sale.subtotal)}</Text></View>
           {sale.discount ? <View style={styles.totRow}><Text style={styles.totLbl}>Discount</Text><Text style={styles.totVal}>-{naira(sale.discount)}</Text></View> : null}
           <View style={styles.grandRow}><Text style={styles.grandLbl}>TOTAL</Text><Text style={styles.grandVal}>{naira(sale.total)}</Text></View>
-          {balanceOf(sale) > 0 ? (
+          {showPayments ? payments.map((p, i) => (
+            <View key={i} style={styles.totRow}><Text style={styles.totLbl}>Paid {fmtDay(p.at)} · {methodLabel(p.method)}</Text><Text style={styles.totVal}>{naira(p.amount)}</Text></View>
+          )) : null}
+          {balance > 0 ? (
             <>
-              <View style={styles.totRow}><Text style={styles.totLbl}>Paid</Text><Text style={styles.totVal}>{naira(sale.amountPaid || 0)}</Text></View>
-              <View style={styles.grandRow}><Text style={[styles.grandLbl, { color: '#B91C1C' }]}>BALANCE DUE</Text><Text style={[styles.grandVal, { color: '#B91C1C' }]}>{naira(balanceOf(sale))}</Text></View>
+              <View style={styles.totRow}><Text style={styles.totLbl}>Total paid</Text><Text style={styles.totVal}>{naira(sale.amountPaid || 0)}</Text></View>
+              <View style={styles.grandRow}><Text style={[styles.grandLbl, { color: '#B91C1C' }]}>BALANCE DUE</Text><Text style={[styles.grandVal, { color: '#B91C1C' }]}>{naira(balance)}</Text></View>
             </>
           ) : null}
 
-          <View style={styles.metaRow}><Text style={styles.metaLbl}>Payment</Text><Text style={styles.pill}>{sale.paymentMethod}</Text></View>
-          {sale.staffName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Served by</Text><Text style={styles.metaVal}>{sale.staffName}</Text></View> : null}
-          {sale.customerName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Customer</Text><Text style={styles.metaVal}>{sale.customerName}</Text></View> : null}
+          {!showPayments ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Payment</Text><Text style={styles.pill}>{methodLabel(sale.paymentMethod)}</Text></View> : null}
+          {sale.customerName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Client</Text><Text style={styles.metaVal}>{sale.customerName}</Text></View> : null}
+          {patientLine ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Patient</Text><Text style={styles.metaVal}>{patientLine}</Text></View> : null}
+          {business.vetName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Attending vet</Text><Text style={styles.metaVal}>{business.vetName}{business.vcnNumber ? ` (VCN ${business.vcnNumber})` : ''}</Text></View>
+            : sale.staffName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Served by</Text><Text style={styles.metaVal}>{sale.staffName}</Text></View> : null}
+          {balance > 0 && business.paymentDetails ? (
+            <View style={styles.payBox}><Text style={styles.payTitle}>How to pay the balance</Text><Text style={styles.payText}>{business.paymentDetails}</Text></View>
+          ) : balance > 0 ? <Text style={styles.payHint}>Tip: add your account details under Receipt Settings → “How clients pay” so they print here.</Text> : null}
 
           <Text style={styles.footer}>{business.footerNote || 'Thank you for your patronage!'}</Text>
         </View>
@@ -198,7 +243,9 @@ export default function ReceiptScreen({ route }: Props) {
         </TouchableOpacity>
       </View>
       <View style={styles.actionsRow2}>
-        <TouchableOpacity style={styles.btnText} onPress={() => shareText(buildText(), `Receipt ${receiptNo}`)}>
+        <TouchableOpacity style={styles.btnText} onPress={() => (sale.customerPhone
+          ? Linking.openURL(whatsAppLink(sale.customerPhone, buildText())).catch(() => shareText(buildText(), `${docTitle} ${receiptNo}`))
+          : shareText(buildText(), `${docTitle} ${receiptNo}`))}>
           <Text style={styles.btnTextLabel}>💬 Send to customer</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnText} onPress={() => emailInvoice({ subject: `Invoice ${receiptNo}`, body: buildText(), html: buildHtml() })}>
@@ -217,6 +264,12 @@ const styles = StyleSheet.create({
 
   paper: { backgroundColor: '#fff', borderRadius: 14, padding: 20, borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'stretch' },
   logo: { width: 100, height: 100, alignSelf: 'center', marginBottom: 8 },
+  docTitle: { textAlign: 'center', fontWeight: '900', letterSpacing: 2, marginTop: 8, color: '#111827' },
+  stamp: { alignSelf: 'center', borderWidth: 2, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 2, fontWeight: '900', fontSize: 12, marginTop: 6 },
+  payBox: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#9CA3AF', borderRadius: 8, padding: 10 },
+  payTitle: { fontWeight: '800', color: '#111827', marginBottom: 2 },
+  payText: { color: '#374151' },
+  payHint: { marginTop: 10, fontSize: 11, color: '#9CA3AF' },
   header: { fontSize: 20, fontWeight: '900', color: '#111827', textAlign: 'center' },
   muted: { fontSize: 12, color: '#6B7280', textAlign: 'center', marginTop: 1 },
   rno: { fontSize: 12.5, color: '#111827', fontWeight: '700', textAlign: 'center', marginTop: 8 },

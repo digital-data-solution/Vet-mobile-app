@@ -30,7 +30,7 @@ interface Profile {
   headerName?: string; logoUrl?: string; addressLine?: string;
   phone?: string; email?: string; footerNote?: string; receiptPrefix?: string;
   currency?: string; currencySymbol?: string; locale?: string; tzOffsetMinutes?: number;
-  city?: string; country?: string; website?: string; tax?: Tax;
+  city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string;
 }
 interface Step { key: string; label: string; done: boolean; }
 interface Props { navigation: any; }
@@ -137,7 +137,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
         body: JSON.stringify({
           headerName: p.headerName || '', logoUrl: p.logoUrl || '', addressLine: p.addressLine || '',
           phone: p.phone || '', email: p.email || '', footerNote: p.footerNote || '', receiptPrefix: p.receiptPrefix || '',
-          city: p.city || '', country: p.country || '', website: p.website || '',
+          city: p.city || '', country: p.country || '', website: p.website || '', paymentDetails: p.paymentDetails || '',
           currency: p.currency || 'NGN', currencySymbol: p.currencySymbol || '₦',
           locale: p.locale || 'en', tzOffsetMinutes: typeof p.tzOffsetMinutes === 'number' ? p.tzOffsetMinutes : 60,
           tax: { enabled: !!tax.enabled, name: tax.name || 'VAT', rate: Number(tax.rate) || 0, number: tax.number || null, inclusive: !!tax.inclusive },
@@ -233,6 +233,8 @@ export default function ReceiptSettingsScreen(_props: Props) {
         <TextInput style={styles.input} value={p.website || ''} onChangeText={set('website')} placeholder="www.yourclinic.com" placeholderTextColor="#9CA3AF" autoCapitalize="none" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.receiptPrefix')}</Text>
         <TextInput style={styles.input} value={p.receiptPrefix || ''} onChangeText={set('receiptPrefix')} placeholder="HP  (→ HP-ABC123)" placeholderTextColor="#9CA3AF" /></View>
+      <View style={styles.field}><Text style={styles.label}>How clients pay (printed when a balance is owed)</Text>
+        <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder="e.g. OPay · account number · account name" placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.footerNote')}</Text>
         <TextInput style={styles.input} value={p.footerNote || ''} onChangeText={set('footerNote')} placeholder={t('receipt.thankYou')} placeholderTextColor="#9CA3AF" /></View>
 
