@@ -25,6 +25,8 @@ export default function TrialScreen({ route }: any) {
         if (!alive) return;
         if (res.ok && res.body?.data?.token) {
           await setStaffSession({ staffToken: res.body.data.token, staff: res.body.data.staff });
+          // On the web, move the address bar off /trial so the Business Suite loads cleanly.
+          if (typeof window !== 'undefined' && window.location?.pathname?.startsWith('/trial')) window.location.replace('/Business');
         } else {
           setError(res.body?.message || 'This trial link could not be opened.');
         }

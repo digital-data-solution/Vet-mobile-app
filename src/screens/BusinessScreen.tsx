@@ -47,13 +47,15 @@ export default function BusinessScreen({ navigation }: Props) {
       setStaffAuth(getStaffSession()?.staff ?? null);
       await loadActiveRep();
       setRep(getActiveRep());
-      const res = await businessFetch('/api/v1/business/status', { method: 'GET' });
+      // Hydrate the business's currency first so amounts render in ₦ / SR / $ etc.
+      const [res, prof] = await Promise.all([
+        businessFetch('/api/v1/business/status', { method: 'GET' }),
+        businessFetch('/api/v1/business/reports/business-profile', { method: 'GET' }).catch(() => null),
+      ]);
+      const sym = prof?.ok ? (prof.body?.data?.profile?.currencySymbol || prof.body?.data?.currencySymbol) : null;
+      if (sym) setCurrencySymbol(sym);
       if (res.ok && res.body?.data) setStatus(res.body.data);
       else if (res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
-      // Hydrate the business's currency so amounts render in ₦ / SAR / $ etc.
-      businessFetch('/api/v1/business/reports/business-profile', { method: 'GET' })
-        .then((r) => { if (r.ok && r.body?.data?.currencySymbol) setCurrencySymbol(r.body.data.currencySymbol); })
-        .catch(() => {});
     } catch {
       showAlert('Error', 'Could not load your business dashboard.');
     } finally {
