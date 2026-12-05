@@ -204,6 +204,9 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
                 {client.emailRemindersEnabled ? '🔔 Reminder emails ON for this client' : '🔕 Reminder emails OFF for this client'}
               </Text>
             </View>
+            <TouchableOpacity style={styles.statementBtn} onPress={() => navigation.navigate('Statement', { clientId })}>
+              <Text style={styles.statementText}>📄 Monthly statement</Text>
+            </TouchableOpacity>
             <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Client</Text></TouchableOpacity>
           </View>
 
@@ -299,6 +302,8 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  statementBtn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: '#4338CA', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, marginTop: 10, marginBottom: 6 },
+  statementText: { color: '#4338CA', fontWeight: '800', fontSize: 13 },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },
 
