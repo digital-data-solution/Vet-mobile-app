@@ -27,6 +27,7 @@ interface Sale {
   tax?: { name?: string | null; rate?: number; amount?: number; inclusive?: boolean } | null;
 }
 interface Business {
+  tzOffsetMinutes?: number | null;
   headerName?: string | null; logoUrl?: string | null; addressLine?: string | null;
   phone?: string | null; email?: string | null; footerNote?: string | null;
   currency?: string | null; currencySymbol?: string | null; locale?: string | null;
@@ -37,7 +38,11 @@ interface ZatcaInfo { qrDataUrl: string; invoiceNo: number; uuid?: string; selle
 interface CreditInfo { _id: string; invoiceNo?: number | null; reason: string; total: number; refunded: number; createdAt: string; qrDataUrl?: string | null }
 
 // "5 Dec 2026, 09:53" — never 12/5/2026, which reads as 12 May in Nigeria.
-export const fmtWhen = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// With the business's UTC offset (e.g. Riyadh +180) the time is shown in the
+// clinic's own time zone, not the viewer's device zone.
+export const fmtWhen = (d: string, offsetMin?: number | null) => (offsetMin == null
+  ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  : new Date(new Date(d).getTime() + offsetMin * 60000).toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
 const fmtDay = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const METHOD: Record<string, string> = { cash: 'Cash', transfer: 'Transfer', card: 'Card / POS', wallet: 'Wallet', credit: 'Pay later' };
 const methodLabel = (m?: string) => (m ? METHOD[m] || m : '');
@@ -123,7 +128,7 @@ export default function ReceiptScreen({ route }: Props) {
         <td class="r">${naira(i.unitPrice)}</td>
         <td class="r">${naira(i.lineTotal)}</td>
       </tr>`).join('');
-    const when = fmtWhen(sale.createdAt);
+    const when = fmtWhen(sale.createdAt, business.tzOffsetMinutes);
     return `<!doctype html><html><head><meta charset="utf-8"/>
       <meta name="viewport" content="width=device-width,initial-scale=1"/>
       <title>Receipt ${esc(receiptNo)}</title>
@@ -198,7 +203,7 @@ export default function ReceiptScreen({ route }: Props) {
     if (b.addressLine) L.push(b.addressLine);
     if (b.phone) L.push(b.phone);
     L.push(`No: ${receiptNo}`);
-    L.push(fmtWhen(sale.createdAt));
+    L.push(fmtWhen(sale.createdAt, business.tzOffsetMinutes));
     if (sale.customerName) L.push(`Client: ${sale.customerName}`);
     if (patientLine) L.push(`Patient: ${patientLine}`);
     L.push('------------------------------');
@@ -239,7 +244,7 @@ export default function ReceiptScreen({ route }: Props) {
           <Text style={styles.docTitle}>{docTitle}</Text>
           {docTitleAr ? <Text style={styles.docTitle}>{docTitleAr}</Text> : null}
           <Text style={styles.rno}>No: {receiptNo}</Text>
-          <Text style={styles.muted}>{fmtWhen(sale.createdAt)}</Text>
+          <Text style={styles.muted}>{fmtWhen(sale.createdAt, business.tzOffsetMinutes)}</Text>
           <Text style={[styles.stamp, { color: stampColor, borderColor: stampColor }]}>{stamp}</Text>
 
           <View style={styles.hr} />

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
-import { money } from '../utils/money';
+import { money, getCurrencySymbol } from '../utils/money';
 import { activeStaffId, getActiveRep } from '../utils/businessSession';
 import BarcodeScanner from '../components/BarcodeScanner';
 
@@ -97,10 +97,9 @@ export default function RecordSaleScreen({ navigation }: Props) {
         const saleId = res.body?.data?._id;
         setCart({}); setDiscount(''); setCustName(''); setCustPhone(''); setCheckout(false);
         load();
-        showAlert('Sale recorded', `${money(total)} — stock updated.`, [
-          { text: 'Done', style: 'cancel' },
-          ...(saleId ? [{ text: 'View / Print receipt', onPress: () => navigation.navigate('Receipt', { saleId }) }] : []),
-        ]);
+        // Go straight to the receipt (print / share / WhatsApp) — no pop-up to dismiss.
+        if (saleId) navigation.navigate('Receipt', { saleId });
+        else showAlert('Sale recorded', `${money(total)} — stock updated.`);
       } else {
         showAlert('Error', res.body?.message || 'Could not record sale.');
       }
@@ -173,7 +172,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
               )}
             />
 
-            <View style={styles.field}><Text style={styles.fieldLabel}>Discount (₦)</Text>
+            <View style={styles.field}><Text style={styles.fieldLabel}>Discount ({getCurrencySymbol()})</Text>
               <TextInput style={styles.input} value={discount} onChangeText={setDiscount} keyboardType="numeric" placeholder="0" placeholderTextColor="#9CA3AF" />
             </View>
 
@@ -191,7 +190,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
                 <TextInput style={styles.input} value={custName} onChangeText={setCustName} placeholder="Name" placeholderTextColor="#9CA3AF" />
               </View>
               <View style={[styles.field, { flex: 1 }]}><Text style={styles.fieldLabel}>Phone</Text>
-                <TextInput style={styles.input} value={custPhone} onChangeText={setCustPhone} keyboardType="phone-pad" placeholder="080…" placeholderTextColor="#9CA3AF" />
+                <TextInput style={styles.input} value={custPhone} onChangeText={setCustPhone} keyboardType="phone-pad" placeholder="Phone number" placeholderTextColor="#9CA3AF" />
               </View>
             </View>
 

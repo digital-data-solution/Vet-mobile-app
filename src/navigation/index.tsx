@@ -547,7 +547,11 @@ export default function AppNavigator() {
   // A staff member signed in on their own phone (no Supabase account). When this
   // is true and there's no owner session, the navigator runs in staff mode:
   // only the permission-scoped Business Suite screens are available.
-  const staffMode = !isAuthenticated && hasStaffSession;
+  // A no-password trial link takes priority over any account already signed in
+  // on this browser (Exit trial on the Business hub returns to that account).
+  const [trialSession, setTrialSession] = useState(false);
+  const staffMode = hasStaffSession && (!isAuthenticated || trialSession);
+  const ownerMode = isAuthenticated && !staffMode;
 
   const fetchRoleFromBackend = useCallback(async (currentSession: Session | null) => {
     if (!currentSession) {
@@ -627,8 +631,8 @@ export default function AppNavigator() {
   // switch into staff mode. StaffLoginScreen sets it; BusinessScreen clears it.
   useEffect(() => {
     let mounted = true;
-    loadStaffSession().then(() => { if (mounted) setHasStaffSession(!!getStaffSession()); });
-    const unsub = subscribeStaffSession((s) => { if (mounted) setHasStaffSession(!!s); });
+    loadStaffSession().then(() => { if (mounted) { const s = getStaffSession(); setHasStaffSession(!!s); setTrialSession(!!s?.staff?.trial); } });
+    const unsub = subscribeStaffSession((s) => { if (mounted) { setHasStaffSession(!!s); setTrialSession(!!s?.staff?.trial); } });
     return () => { mounted = false; unsub(); };
   }, []);
 
@@ -709,9 +713,9 @@ export default function AppNavigator() {
           <OfflineBanner />
         <NavigationContainer linking={linking}>
           <RootStack.Navigator
-            key={isAuthenticated ? 'owner' : staffMode ? 'staff' : 'public'}
+            key={ownerMode ? 'owner' : staffMode ? 'staff' : 'public'}
             screenOptions={{ headerShown: false }}
-            initialRouteName={isAuthenticated ? 'MainTabs' : staffMode ? 'Business' : 'Auth'}
+            initialRouteName={ownerMode ? 'MainTabs' : staffMode ? 'Business' : 'Auth'}
           >
             <RootStack.Screen name="Auth"     component={AuthScreen} />
             <RootStack.Screen name="Register" component={RegisterScreen} />
@@ -774,7 +778,7 @@ export default function AppNavigator() {
               </>
             )}
 
-            {isAuthenticated && (
+            {ownerMode && (
               <>
                 <RootStack.Screen name="MainTabs" component={MainTabs} />
                 <RootStack.Screen

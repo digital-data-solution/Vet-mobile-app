@@ -130,6 +130,9 @@ export default function BusinessScreen({ navigation }: Props) {
         <View style={styles.trialBar}>
           <Text style={styles.trialTitle}>🎁 Free trial · {trialDays} day{trialDays === 1 ? '' : 's'} left</Text>
           <Text style={styles.trialText}>Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.</Text>
+          <Pressable onPress={() => clearStaffSession()} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+            <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>Exit trial</Text>
+          </Pressable>
         </View>
       ) : null}
       {/* Signed-in bar: staff mode (own device) vs owner mode (shared device + PIN switch) */}
