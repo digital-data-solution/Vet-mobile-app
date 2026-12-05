@@ -7,7 +7,7 @@
  */
 import { esc } from './print';
 
-export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string }
+export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null }
 export interface Rx {
   drug: string; formulation?: string; strength?: number; strengthUnit?: string; doseMgPerKg?: number; doseMg?: number;
   amount?: number; amountUnit?: string; weightUsedKg?: number; route?: string; frequency?: string; durationDays?: number;
@@ -95,6 +95,7 @@ const css = `
 
 function header(c: Clinic | null | undefined, title: string, v: Visit) {
   return `<div class="head">
+    ${c?.logoUrl ? `<img src="${esc(c.logoUrl)}" style="max-width:80px;max-height:80px;object-fit:contain;display:block;margin:0 auto 4px"/>` : ''}
     <div class="clinic">${esc(c?.name || 'Veterinary Clinic')}</div>
     <div class="muted">${[c?.address, c?.phone, c?.email].filter(Boolean).map(esc).join(' · ')}</div>
     <div style="margin-top:6px"><b>${esc(title)}</b> · ${esc(fmt(v.date))}</div>

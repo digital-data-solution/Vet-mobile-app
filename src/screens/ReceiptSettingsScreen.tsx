@@ -27,7 +27,7 @@ import { LANGUAGES, setLanguage } from '../i18n';
 
 interface Tax { enabled?: boolean; name?: string; rate?: number; number?: string | null; inclusive?: boolean; }
 interface Profile {
-  headerName?: string; logoUrl?: string; addressLine?: string;
+  headerName?: string; logoUrl?: string; addressLine?: string; profilePhotoUrl?: string | null;
   phone?: string; email?: string; footerNote?: string; receiptPrefix?: string;
   currency?: string; currencySymbol?: string; locale?: string; tzOffsetMinutes?: number;
   city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string;
@@ -209,7 +209,16 @@ export default function ReceiptSettingsScreen(_props: Props) {
 
       {/* ── Logo + identity ─────────────────────────────────────── */}
       <View style={styles.logoBox}>
-        {p.logoUrl ? <Image source={{ uri: p.logoUrl }} style={styles.logo} resizeMode="contain" /> : <View style={styles.logoPlaceholder}><Text style={styles.logoPh}>{t('settings.noLogo')}</Text></View>}
+        {p.logoUrl || p.profilePhotoUrl
+          ? <Image source={{ uri: (p.logoUrl || p.profilePhotoUrl) as string }} style={styles.logo} resizeMode="contain" />
+          : <View style={styles.logoPlaceholder}><Text style={styles.logoPh}>{t('settings.noLogo')}</Text></View>}
+        <Text style={styles.logoNote}>
+          {p.logoUrl
+            ? 'This logo appears on your receipts, invoices, statements, case summaries and prescriptions.'
+            : p.profilePhotoUrl
+              ? 'No logo uploaded here, so your PROFILE PICTURE appears on your receipts, invoices, statements, case summaries and prescriptions. Upload a logo below to use a different one.'
+              : 'Upload your logo — it will appear on your receipts, invoices, statements, case summaries and prescriptions.'}
+        </Text>
         <TouchableOpacity style={styles.logoBtn} onPress={pickLogo} disabled={uploading}>
           {uploading ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.logoBtnText}>{p.logoUrl ? t('settings.changeLogo') : t('settings.uploadLogo')}</Text>}
         </TouchableOpacity>
@@ -381,6 +390,7 @@ const styles = StyleSheet.create({
   priceValue: { fontSize: 22, fontWeight: '900', color: '#111827', marginTop: 4 },
   priceNote: { fontSize: 12, color: '#6B7280', marginTop: 4 },
 
+  logoNote: { fontSize: 12, color: '#6B7280', textAlign: 'center', marginTop: 8, marginBottom: 4 },
   logoBox: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, padding: 20, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 16 },
   logo: { width: 110, height: 110, borderRadius: 8 },
   logoPlaceholder: { width: 110, height: 110, borderRadius: 8, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },

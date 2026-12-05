@@ -466,6 +466,11 @@ export default function ProfileScreen({ navigation }: Props) {
             Tap the photo to change your profile picture.
           </Text>
         )}
+        {(isShopOwner || isVet || user?.role === 'kennel_owner') && (
+          <Text style={styles.uploadHint}>
+            This picture is also your logo on receipts, invoices, statements and case summaries, unless you upload a different logo in Business Suite → Receipt Settings.
+          </Text>
+        )}
 
         <Text style={styles.userName}>{getUserDisplayName()}</Text>
         <View style={styles.roleBadge}>
