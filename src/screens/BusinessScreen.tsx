@@ -102,7 +102,10 @@ export default function BusinessScreen({ navigation }: Props) {
   };
 
   // Permission-scoped visibility. In owner mode (no staff session) everything shows.
-  const isStaff = !!staffAuth;
+  // A trial-link session is the owner of its demo business, not a staff member.
+  const isTrial = !!staffAuth?.trial;
+  const isStaff = !!staffAuth && !isTrial;
+  const trialDays = staffAuth?.trialExpiresAt ? Math.max(0, Math.ceil((new Date(staffAuth.trialExpiresAt).getTime() - Date.now()) / 86400000)) : 0;
   const perms   = staffAuth?.permissions;
   const can = (key: keyof NonNullable<typeof perms>) => !isStaff || !!perms?.[key];
 
@@ -121,6 +124,12 @@ export default function BusinessScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {isTrial ? (
+        <View style={styles.trialBar}>
+          <Text style={styles.trialTitle}>🎁 Free trial · {trialDays} day{trialDays === 1 ? '' : 's'} left</Text>
+          <Text style={styles.trialText}>Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.</Text>
+        </View>
+      ) : null}
       {/* Signed-in bar: staff mode (own device) vs owner mode (shared device + PIN switch) */}
       {isStaff ? (
         <View style={styles.repBar}>
@@ -209,6 +218,9 @@ export default function BusinessScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  trialBar: { backgroundColor: '#ECFDF5', borderColor: '#10B981', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
+  trialTitle: { fontWeight: '800', color: '#065F46', fontSize: 15 },
+  trialText: { color: '#065F46', fontSize: 12, marginTop: 4 },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   content:   { padding: 16, paddingBottom: 40 },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },

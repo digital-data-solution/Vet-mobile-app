@@ -88,6 +88,8 @@ export interface StaffAuth {
   permissions:   StaffPermissions;
   ownerId?:      string;
   businessName?: string;
+  trial?:        boolean;        // no-password trial link: acts as the owner
+  trialExpiresAt?: string;
 }
 
 export interface StaffSession {

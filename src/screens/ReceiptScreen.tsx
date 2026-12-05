@@ -9,7 +9,7 @@
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  ActivityIndicator, Image, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, Image, Linking, Modal, ScrollView, TextInput, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
@@ -24,6 +24,7 @@ interface Sale {
   amountPaid?: number; payments?: { amount: number; method: string; at: string }[];
   paymentMethod: string; staffName?: string; customerName?: string; customerPhone?: string;
   note?: string; createdAt: string;
+  tax?: { name?: string | null; rate?: number; amount?: number; inclusive?: boolean } | null;
 }
 interface Business {
   headerName?: string | null; logoUrl?: string | null; addressLine?: string | null;
@@ -32,6 +33,8 @@ interface Business {
   paymentDetails?: string | null; vetName?: string | null; vcnNumber?: string | null;
 }
 interface PatientInfo { name: string; species?: string | null; breed?: string | null }
+interface ZatcaInfo { qrDataUrl: string; invoiceNo: number; uuid?: string; sellerNameAr?: string | null; vatNumber?: string | null; crNumber?: string | null; address?: string | null }
+interface CreditInfo { _id: string; invoiceNo?: number | null; reason: string; total: number; refunded: number; createdAt: string; qrDataUrl?: string | null }
 
 // "5 Dec 2026, 09:53" — never 12/5/2026, which reads as 12 May in Nigeria.
 export const fmtWhen = (d: string) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -56,6 +59,12 @@ export default function ReceiptScreen({ route }: Props) {
   const [receiptNo, setReceiptNo] = useState('');
   const [sale, setSale] = useState<Sale | null>(null);
   const [patient, setPatient] = useState<PatientInfo | null>(null);
+  const [zatca, setZatca] = useState<ZatcaInfo | null>(null);
+  const [credit, setCredit] = useState<CreditInfo | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cnReason, setCnReason] = useState('');
+  const [cnRefund, setCnRefund] = useState('');
+  const [cnSaving, setCnSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -67,6 +76,8 @@ export default function ReceiptScreen({ route }: Props) {
         setReceiptNo(res.body.data.receiptNo || '');
         setSale(res.body.data.sale || null);
         setPatient(res.body.data.patient || null);
+        setZatca(res.body.data.zatca || null);
+        setCredit(res.body.data.creditNote || null);
       } else {
         showAlert('Not found', res.body?.message || 'This receipt could not be loaded.');
       }
@@ -78,9 +89,26 @@ export default function ReceiptScreen({ route }: Props) {
   const balance = sale ? balanceOf(sale) : 0;
   const paidSoFar = sale ? (sale.amountPaid ?? sale.total) : 0;
   // A bill with money still owed is an INVOICE; once settled it's a RECEIPT.
-  const docTitle = balance > 0 ? 'INVOICE' : 'RECEIPT';
-  const stamp = balance <= 0 ? 'PAID' : paidSoFar > 0 ? 'PART PAID' : 'UNPAID';
-  const stampColor = balance <= 0 ? '#059669' : '#B91C1C';
+  // Saudi ZATCA invoices carry the legally required bilingual title.
+  const docTitle = zatca ? 'SIMPLIFIED TAX INVOICE' : balance > 0 ? 'INVOICE' : 'RECEIPT';
+  const docTitleAr = zatca ? 'فاتورة ضريبية مبسطة' : '';
+  const stamp = credit ? 'CANCELLED' : balance <= 0 ? 'PAID' : paidSoFar > 0 ? 'PART PAID' : 'UNPAID';
+  const stampColor = credit ? '#6B7280' : balance <= 0 ? '#059669' : '#B91C1C';
+  const vat = sale?.tax?.amount ? sale.tax : null;
+  const cnNo = credit?.invoiceNo ? `CN-${String(credit.invoiceNo).padStart(6, '0')}` : 'Credit note';
+
+  const issueCreditNote = async () => {
+    if (cnReason.trim().length < 3) { showAlert('Reason needed', 'Say why this invoice is being cancelled.'); return; }
+    setCnSaving(true);
+    try {
+      const r = await businessFetch(`/api/v1/business/sales/${saleId}/credit-note`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: cnReason.trim(), refund: Number(cnRefund) || 0 }),
+      });
+      if (r.ok && r.body?.success) { setCancelOpen(false); setCnReason(''); setCnRefund(''); load(); }
+      else showAlert('Could not cancel', r.body?.message || 'Please try again.');
+    } finally { setCnSaving(false); }
+  };
   const patientLine = patient ? `${patient.name}${patient.species ? ` (${[patient.species, patient.breed].filter(Boolean).join(' · ')})` : ''}` : '';
   const payments = sale?.payments || [];
   const showPayments = payments.length > 1 || (payments.length === 1 && balance > 0);
@@ -128,7 +156,12 @@ export default function ReceiptScreen({ route }: Props) {
           ${b.addressLine ? `<div class="muted">${esc(b.addressLine)}</div>` : ''}
           ${b.phone ? `<div class="muted">${esc(b.phone)}</div>` : ''}
           ${b.email ? `<div class="muted">${esc(b.email)}</div>` : ''}
+          ${zatca?.sellerNameAr ? `<div class="muted" dir="rtl">${esc(zatca.sellerNameAr)}</div>` : ''}
+          ${zatca?.vatNumber ? `<div class="muted">VAT No / الرقم الضريبي: ${esc(zatca.vatNumber)}</div>` : ''}
+          ${zatca?.crNumber ? `<div class="muted">CR / السجل التجاري: ${esc(zatca.crNumber)}</div>` : ''}
+          ${zatca?.address ? `<div class="muted">${esc(zatca.address)}</div>` : ''}
           <div class="doc">${docTitle}</div>
+          ${docTitleAr ? `<div class="doc" dir="rtl">${docTitleAr}</div>` : ''}
           <div class="rno">No: ${esc(receiptNo)}</div>
           <div class="muted">${esc(when)}</div>
           <div class="stamp">${stamp}</div>
@@ -140,7 +173,8 @@ export default function ReceiptScreen({ route }: Props) {
         <div class="totals">
           <div><span>Subtotal</span><span>${naira(sale.subtotal)}</span></div>
           ${sale.discount ? `<div><span>Discount</span><span>-${naira(sale.discount)}</span></div>` : ''}
-          <div class="grand"><span>TOTAL</span><span>${naira(sale.total)}</span></div>
+          ${vat ? `<div><span>${zatca ? 'VAT 15% / ضريبة القيمة المضافة' : `${esc(vat.name || 'Tax')} ${vat.rate || ''}%`}${vat.inclusive ? ' (incl.)' : ''}</span><span>${naira(vat.amount || 0)}</span></div>` : ''}
+          <div class="grand"><span>${zatca ? 'TOTAL incl. VAT / الإجمالي' : 'TOTAL'}</span><span>${naira(sale.total)}</span></div>
           ${showPayments ? payments.map((p) => `<div class="small"><span>Paid ${esc(fmtDay(p.at))} · ${esc(methodLabel(p.method))}</span><span>${naira(p.amount)}</span></div>`).join('') : ''}
           ${balance > 0 ? `<div><span>Total paid</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>BALANCE DUE</span><span>${naira(balance)}</span></div>` : ''}
           ${!showPayments ? `<div style="margin-top:8px"><span>Payment</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
@@ -149,6 +183,8 @@ export default function ReceiptScreen({ route }: Props) {
           ${b.vetName ? `<div><span>Attending vet</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>Served by</span><span>${esc(sale.staffName)}</span></div>` : ''}
         </div>
         ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>How to pay the balance:</b><br/>${esc(b.paymentDetails)}</div>` : ''}
+        ${credit ? `<div class="pay" style="border-color:#6B7280"><b>CANCELLED by ${esc(cnNo)}</b> (${esc(fmtDay(credit.createdAt))})<br/>Reason: ${esc(credit.reason)}${credit.refunded ? `<br/>Refunded: ${naira(credit.refunded)}` : ''}</div>` : ''}
+        ${zatca ? `<div class="center" style="margin-top:12px"><img src="${zatca.qrDataUrl}" style="width:150px;height:150px"/></div>` : ''}
         <div class="foot">${esc(b.footerNote || 'Thank you for your patronage!')}</div>
       </div></body></html>`;
   };
@@ -170,7 +206,9 @@ export default function ReceiptScreen({ route }: Props) {
     L.push('------------------------------');
     L.push(`Subtotal: ${naira(sale.subtotal)}`);
     if (sale.discount) L.push(`Discount: -${naira(sale.discount)}`);
-    L.push(`TOTAL: ${naira(sale.total)}`);
+    if (vat) L.push(`${zatca ? 'VAT 15%' : `${vat.name || 'Tax'} ${vat.rate || ''}%`}: ${naira(vat.amount || 0)}`);
+    L.push(`TOTAL${zatca ? ' incl. VAT' : ''}: ${naira(sale.total)}`);
+    if (credit) L.push(`CANCELLED by ${cnNo}: ${credit.reason}`);
     if (showPayments) payments.forEach((p) => L.push(`Paid ${fmtDay(p.at)} (${methodLabel(p.method)}): ${naira(p.amount)}`));
     else L.push(`Payment: ${methodLabel(sale.paymentMethod)}`);
     if (balance > 0) { L.push(`Total paid: ${naira(sale.amountPaid || 0)}`); L.push(`BALANCE DUE: ${naira(balance)}`); }
@@ -194,7 +232,12 @@ export default function ReceiptScreen({ route }: Props) {
           {business.addressLine ? <Text style={styles.muted}>{business.addressLine}</Text> : null}
           {business.phone ? <Text style={styles.muted}>{business.phone}</Text> : null}
           {business.email ? <Text style={styles.muted}>{business.email}</Text> : null}
+          {zatca?.sellerNameAr ? <Text style={styles.muted}>{zatca.sellerNameAr}</Text> : null}
+          {zatca?.vatNumber ? <Text style={styles.muted}>VAT No / الرقم الضريبي: {zatca.vatNumber}</Text> : null}
+          {zatca?.crNumber ? <Text style={styles.muted}>CR / السجل التجاري: {zatca.crNumber}</Text> : null}
+          {zatca?.address ? <Text style={styles.muted}>{zatca.address}</Text> : null}
           <Text style={styles.docTitle}>{docTitle}</Text>
+          {docTitleAr ? <Text style={styles.docTitle}>{docTitleAr}</Text> : null}
           <Text style={styles.rno}>No: {receiptNo}</Text>
           <Text style={styles.muted}>{fmtWhen(sale.createdAt)}</Text>
           <Text style={[styles.stamp, { color: stampColor, borderColor: stampColor }]}>{stamp}</Text>
@@ -210,7 +253,8 @@ export default function ReceiptScreen({ route }: Props) {
 
           <View style={styles.totRow}><Text style={styles.totLbl}>Subtotal</Text><Text style={styles.totVal}>{naira(sale.subtotal)}</Text></View>
           {sale.discount ? <View style={styles.totRow}><Text style={styles.totLbl}>Discount</Text><Text style={styles.totVal}>-{naira(sale.discount)}</Text></View> : null}
-          <View style={styles.grandRow}><Text style={styles.grandLbl}>TOTAL</Text><Text style={styles.grandVal}>{naira(sale.total)}</Text></View>
+          {vat ? <View style={styles.totRow}><Text style={styles.totLbl}>{zatca ? 'VAT 15% / ضريبة القيمة المضافة' : `${vat.name || 'Tax'} ${vat.rate || ''}%`}{vat.inclusive ? ' (incl.)' : ''}</Text><Text style={styles.totVal}>{naira(vat.amount || 0)}</Text></View> : null}
+          <View style={styles.grandRow}><Text style={styles.grandLbl}>{zatca ? 'TOTAL incl. VAT' : 'TOTAL'}</Text><Text style={styles.grandVal}>{naira(sale.total)}</Text></View>
           {showPayments ? payments.map((p, i) => (
             <View key={i} style={styles.totRow}><Text style={styles.totLbl}>Paid {fmtDay(p.at)} · {methodLabel(p.method)}</Text><Text style={styles.totVal}>{naira(p.amount)}</Text></View>
           )) : null}
@@ -230,6 +274,14 @@ export default function ReceiptScreen({ route }: Props) {
             <View style={styles.payBox}><Text style={styles.payTitle}>How to pay the balance</Text><Text style={styles.payText}>{business.paymentDetails}</Text></View>
           ) : balance > 0 ? <Text style={styles.payHint}>Tip: add your account details under Receipt Settings → “How clients pay” so they print here.</Text> : null}
 
+          {credit ? (
+            <View style={[styles.payBox, { borderColor: '#6B7280' }]}>
+              <Text style={styles.payTitle}>CANCELLED by {cnNo} · {fmtDay(credit.createdAt)}</Text>
+              <Text style={styles.payText}>Reason: {credit.reason}{credit.refunded ? `\nRefunded: ${naira(credit.refunded)}` : ''}</Text>
+              {credit.qrDataUrl ? <Image source={{ uri: credit.qrDataUrl }} style={styles.qrSmall} /> : null}
+            </View>
+          ) : null}
+          {zatca ? <Image source={{ uri: zatca.qrDataUrl }} style={styles.qr} /> : null}
           <Text style={styles.footer}>{business.footerNote || 'Thank you for your patronage!'}</Text>
         </View>
       </ScrollView>
@@ -251,12 +303,47 @@ export default function ReceiptScreen({ route }: Props) {
         <TouchableOpacity style={styles.btnText} onPress={() => emailInvoice({ subject: `Invoice ${receiptNo}`, body: buildText(), html: buildHtml() })}>
           <Text style={styles.btnTextLabel}>✉️ Email invoice</Text>
         </TouchableOpacity>
+        {!credit ? (
+          <TouchableOpacity style={styles.btnText} onPress={() => setCancelOpen(true)}>
+            <Text style={[styles.btnTextLabel, { color: '#B91C1C' }]}>⛔ Cancel invoice</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
+
+      <Modal visible={cancelOpen} transparent animationType="slide" onRequestClose={() => setCancelOpen(false)}>
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Cancel this invoice</Text>
+            <Text style={styles.sheetHint}>Issued invoices are never deleted. This makes a credit note that cancels it, keeps both on record, and takes it off your sales and unpaid bills. Stock is not put back automatically — use Stock adjust if goods were returned.</Text>
+            <TextInput style={styles.input} placeholder="Reason (e.g. wrong patient, service not done)" value={cnReason} onChangeText={setCnReason} />
+            {(sale.amountPaid || 0) > 0 ? (
+              <TextInput style={styles.input} placeholder={`Money handed back (up to ${naira(sale.amountPaid || 0)})`} keyboardType="decimal-pad" value={cnRefund} onChangeText={setCnRefund} />
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity style={styles.sheetCancel} onPress={() => setCancelOpen(false)}><Text style={styles.sheetCancelText}>Keep invoice</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.sheetOk} onPress={issueCreditNote} disabled={cnSaving}>
+                {cnSaving ? <ActivityIndicator color="#fff" /> : <Text style={styles.sheetOkText}>Issue credit note</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  qr: { width: 150, height: 150, alignSelf: 'center', marginTop: 14 },
+  qrSmall: { width: 90, height: 90, marginTop: 6 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
+  sheetTitle: { fontSize: 18, fontWeight: '800', color: '#111827', marginBottom: 6 },
+  sheetHint: { fontSize: 12, color: '#6B7280', marginBottom: 12 },
+  input: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 11, fontSize: 15, marginBottom: 10 },
+  sheetCancel: { flex: 1, paddingVertical: 13, borderRadius: 10, alignItems: 'center', backgroundColor: '#F3F4F6' },
+  sheetCancelText: { fontWeight: '700', color: '#374151' },
+  sheetOk: { flex: 1, paddingVertical: 13, borderRadius: 10, alignItems: 'center', backgroundColor: '#B91C1C' },
+  sheetOkText: { color: '#fff', fontWeight: '800' },
   container: { flex: 1, backgroundColor: '#F3F4F6' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F3F4F6' },
   empty: { color: '#9CA3AF', fontSize: 15 },

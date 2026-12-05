@@ -85,6 +85,7 @@ import ReceiptScreen                from '../screens/ReceiptScreen';
 import DayReportScreen              from '../screens/DayReportScreen';
 import ReceiptSettingsScreen        from '../screens/ReceiptSettingsScreen';
 import StaffLoginScreen             from '../screens/StaffLoginScreen';
+import TrialScreen                  from '../screens/TrialScreen';
 import EmailVerifiedScreen          from '../screens/EmailVerifiedScreen';
 import ConversationsScreen          from '../screens/ConversationsScreen';
 import ChatScreen                   from '../screens/ChatScreen';
@@ -193,6 +194,7 @@ export type RootStackParamList = {
   DayReport:              undefined;
   ReceiptSettings:        undefined;
   StaffLogin:             undefined;
+  Trial:                  { code: string };
   ProfessionalOnboarding: { role?: string } | undefined;
   KennelOnboarding:       undefined;
   ShopOnboarding:         undefined;
@@ -232,6 +234,7 @@ const Tab       = createBottomTabNavigator<TabParamList>();
 // DEEP LINKING CONFIG
 // ─────────────────────────────────────────────────────────────────────────────
 const PUBLIC_WEB_PATHS = [
+  '/trial',
   '/auth/callback',
   '/auth/login',
   '/auth/register',
@@ -305,6 +308,7 @@ const linking: LinkingOptions<RootStackParamList> = {
   config: {
     screens: {
       EmailVerified: 'auth/callback',
+      Trial:         { path: 'trial/:code', parse: { code: String } },
       Auth:          'auth/login',
       Register:      'auth/register',
       PrivacyPolicy: 'privacy-policy',
@@ -736,6 +740,7 @@ export default function AppNavigator() {
               component={StaffLoginScreen}
               options={{ headerShown: false }}
             />
+            {!staffMode && <RootStack.Screen name="Trial" component={TrialScreen} options={{ headerShown: false }} />}
 
             {/* Staff-mode: a staff member signed in on their own phone gets only
                 the permission-scoped Business Suite screens. */}

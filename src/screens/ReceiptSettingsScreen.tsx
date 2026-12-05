@@ -26,11 +26,13 @@ import { CURRENCIES, setCurrencySymbol, symbolForCode } from '../utils/money';
 import { LANGUAGES, setLanguage } from '../i18n';
 
 interface Tax { enabled?: boolean; name?: string; rate?: number; number?: string | null; inclusive?: boolean; }
+interface Zatca { enabled?: boolean; sellerNameAr?: string | null; crNumber?: string | null; buildingNo?: string | null; street?: string | null; district?: string | null; city?: string | null; postalCode?: string | null }
+const isSaudiVat = (v?: string | null) => /^3\d{13}3$/.test(String(v || '').trim());
 interface Profile {
   headerName?: string; logoUrl?: string; addressLine?: string; profilePhotoUrl?: string | null;
   phone?: string; email?: string; footerNote?: string; receiptPrefix?: string;
   currency?: string; currencySymbol?: string; locale?: string; tzOffsetMinutes?: number;
-  city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string;
+  city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string; zatca?: Zatca;
 }
 interface Step { key: string; label: string; done: boolean; }
 interface Props { navigation: any; }
@@ -104,6 +106,16 @@ export default function ReceiptSettingsScreen(_props: Props) {
 
   const set = (k: keyof Profile) => (v: any) => setP((prev) => ({ ...prev, [k]: v }));
   const setTax = (k: keyof Tax) => (v: any) => setP((prev) => ({ ...prev, tax: { ...(prev.tax || {}), [k]: v } }));
+  const setZ = (k: keyof Zatca) => (v: any) => setP((prev) => ({ ...prev, zatca: { ...(prev.zatca || {}), [k]: v } }));
+  // Turning on Saudi e-invoicing sets up everything it needs in one tap.
+  const enableSaudi = (on: boolean) => setP((prev) => ({
+    ...prev,
+    zatca: { ...(prev.zatca || {}), enabled: on },
+    ...(on ? {
+      country: prev.country || 'Saudi Arabia', currency: 'SAR', currencySymbol: symbolForCode('SAR'), tzOffsetMinutes: 180,
+      tax: { ...(prev.tax || {}), enabled: true, name: 'VAT', rate: 15 },
+    } : {}),
+  }));
 
   const pickCurrency = (code: string) => setP((prev) => ({ ...prev, currency: code, currencySymbol: symbolForCode(code) }));
   const pickLanguage = async (code: string) => { setP((prev) => ({ ...prev, locale: code })); await setLanguage(code); };
@@ -141,6 +153,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
           currency: p.currency || 'NGN', currencySymbol: p.currencySymbol || '₦',
           locale: p.locale || 'en', tzOffsetMinutes: typeof p.tzOffsetMinutes === 'number' ? p.tzOffsetMinutes : 60,
           tax: { enabled: !!tax.enabled, name: tax.name || 'VAT', rate: Number(tax.rate) || 0, number: tax.number || null, inclusive: !!tax.inclusive },
+          zatca: p.zatca || { enabled: false },
         }),
       });
       if (res.ok) { setCurrencySymbol(p.currencySymbol); showAlert(t('common.success'), t('settings.saved')); load(); }
@@ -285,6 +298,47 @@ export default function ReceiptSettingsScreen(_props: Props) {
             </View>
           </>
         )}
+      </View>
+
+      {/* ── Saudi Arabia: ZATCA e-invoicing ─────────────────────── */}
+      <View style={styles.section}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>🇸🇦 Saudi e-invoicing (ZATCA)</Text>
+          <Switch value={!!p.zatca?.enabled} onValueChange={enableSaudi} trackColor={{ true: ACCENT }} />
+        </View>
+        <Text style={styles.hintText}>
+          For businesses in Saudi Arabia. Every sale becomes a bilingual “Simplified Tax Invoice / فاتورة ضريبية مبسطة” with the ZATCA QR code, a running invoice number and VAT 15%. Invoices can't be edited or deleted — cancel one with a credit note. Switching on also sets SAR, Riyadh time and VAT 15%.
+        </Text>
+        {p.zatca?.enabled ? (
+          <>
+            <View style={styles.field}><Text style={styles.label}>VAT number (15 digits, starts and ends with 3)</Text>
+              <TextInput style={[styles.input, tax.number && !isSaudiVat(tax.number) ? { borderColor: '#DC2626' } : null]} value={tax.number || ''} onChangeText={(v) => setTax('number')(v.replace(/\D/g, '').slice(0, 15))} placeholder="3XXXXXXXXXXXXX3" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
+            <View style={styles.field}><Text style={styles.label}>Legal name in Arabic (الاسم التجاري)</Text>
+              <TextInput style={[styles.input, { textAlign: 'right' }]} value={p.zatca?.sellerNameAr || ''} onChangeText={setZ('sellerNameAr')} placeholder="عيادة ..." placeholderTextColor="#9CA3AF" /></View>
+            <View style={styles.field}><Text style={styles.label}>Commercial Registration (CR) number</Text>
+              <TextInput style={styles.input} value={p.zatca?.crNumber || ''} onChangeText={setZ('crNumber')} placeholder="1010XXXXXX" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
+            <View style={styles.row2}>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>Building no.</Text>
+                <TextInput style={styles.input} value={p.zatca?.buildingNo || ''} onChangeText={setZ('buildingNo')} placeholder="1234" placeholderTextColor="#9CA3AF" /></View>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>Postal code</Text>
+                <TextInput style={styles.input} value={p.zatca?.postalCode || ''} onChangeText={setZ('postalCode')} placeholder="12345" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
+            </View>
+            <View style={styles.field}><Text style={styles.label}>Street</Text>
+              <TextInput style={styles.input} value={p.zatca?.street || ''} onChangeText={setZ('street')} placeholder="King Fahd Rd" placeholderTextColor="#9CA3AF" /></View>
+            <View style={styles.row2}>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>District</Text>
+                <TextInput style={styles.input} value={p.zatca?.district || ''} onChangeText={setZ('district')} placeholder="Al Olaya" placeholderTextColor="#9CA3AF" /></View>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>City</Text>
+                <TextInput style={styles.input} value={p.zatca?.city || ''} onChangeText={setZ('city')} placeholder="Riyadh" placeholderTextColor="#9CA3AF" /></View>
+            </View>
+            <Text style={styles.hintText}>
+              {isSaudiVat(tax.number) && tax.enabled && Number(tax.rate) === 15
+                ? '✅ Ready: new sales will print as ZATCA simplified tax invoices with QR code.'
+                : '⚠️ Needs a valid VAT number and VAT 15% switched on before it can be saved.'}
+            </Text>
+            <Text style={styles.hintText}>Phase 2 (sending each invoice live to ZATCA's Fatoora platform) is being added; this covers phase 1 (generation + QR).</Text>
+          </>
+        ) : null}
       </View>
 
       {/* Currency */}
