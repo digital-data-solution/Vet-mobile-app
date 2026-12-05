@@ -170,6 +170,7 @@ export default function BusinessScreen({ navigation }: Props) {
       {!isStaff && <Tile icon="⚙️" title="Settings" desc="Tax, logo, currency, language, PIN & more" onPress={() => navigation.navigate('ReceiptSettings')} />}
       {(!isStaff || perms?.reception || perms?.clinical || perms?.lab) && <Tile icon="🏥" title="Practice Records" desc="Clients, patients, treatments, lab results" onPress={() => navigation.navigate('PracticeRecords')} />}
       {(!isStaff || perms?.adjustStock || perms?.manageInventory) && <Tile icon="🔎" title="Audit Log" desc="Every stock move, who did it, when" onPress={() => navigation.navigate('AuditLog')} />}
+      {can('viewReports') && <Tile icon="🔒" title="Controlled-Drug Register" desc="Ketamine, diazepam, tramadol… running balance & who" onPress={() => navigation.navigate('ControlledRegister')} />}
       {!isStaff && <Tile icon="⭐" title="Upgrade / Renew" desc={status?.addonActive ? `${status.daysRemaining} days left` : 'Unlock unlimited + reps'} onPress={() => navigation.navigate('BusinessUpgrade')} />}
 
       {/* Rep switch modal */}

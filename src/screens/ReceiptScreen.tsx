@@ -19,6 +19,8 @@ import { money as fmtMoney, setCurrencySymbol } from '../utils/money';
 interface Item { productName: string; quantity: number; unitPrice: number; lineTotal: number; }
 interface Sale {
   _id: string; items: Item[]; subtotal: number; discount: number; total: number;
+  serviceItems?: { name: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  amountPaid?: number; payments?: { amount: number; method: string; at: string }[];
   paymentMethod: string; staffName?: string; customerName?: string; customerPhone?: string;
   note?: string; createdAt: string;
 }
@@ -30,6 +32,13 @@ interface Business {
 interface Props { route: any; navigation: any; }
 
 const naira = (n: number) => fmtMoney(n);
+
+// Stock items and services (consultation, procedures) on one list.
+const linesOf = (sale: Sale) => [
+  ...(sale.serviceItems || []).map((x) => ({ productName: x.name, quantity: x.quantity, unitPrice: x.unitPrice, lineTotal: x.lineTotal })),
+  ...sale.items,
+];
+const balanceOf = (sale: Sale) => Math.max(0, Math.round(((sale.total || 0) - (sale.amountPaid ?? sale.total)) * 100) / 100);
 
 export default function ReceiptScreen({ route }: Props) {
   const saleId = route?.params?.saleId as string;
@@ -58,7 +67,7 @@ export default function ReceiptScreen({ route }: Props) {
   const buildHtml = (): string => {
     if (!sale) return '';
     const b = business;
-    const rows = sale.items.map((i) => `
+    const rows = linesOf(sale).map((i) => `
       <tr>
         <td>${esc(i.productName)}</td>
         <td class="c">${i.quantity}</td>
@@ -105,6 +114,7 @@ export default function ReceiptScreen({ route }: Props) {
           <div><span>Subtotal</span><span>${naira(sale.subtotal)}</span></div>
           ${sale.discount ? `<div><span>Discount</span><span>-${naira(sale.discount)}</span></div>` : ''}
           <div class="grand"><span>TOTAL</span><span>${naira(sale.total)}</span></div>
+          ${balanceOf(sale) > 0 ? `<div><span>Paid</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand"><span>BALANCE DUE</span><span>${naira(balanceOf(sale))}</span></div>` : ''}
           <div style="margin-top:8px"><span>Payment</span><span class="pill">${esc(sale.paymentMethod)}</span></div>
           ${sale.staffName ? `<div><span>Served by</span><span>${esc(sale.staffName)}</span></div>` : ''}
           ${sale.customerName ? `<div><span>Customer</span><span>${esc(sale.customerName)}</span></div>` : ''}
@@ -123,11 +133,12 @@ export default function ReceiptScreen({ route }: Props) {
     L.push(`Receipt: ${receiptNo}`);
     L.push(new Date(sale.createdAt).toLocaleString());
     L.push('------------------------------');
-    sale.items.forEach((i) => L.push(`${i.quantity} x ${i.productName}  ${naira(i.lineTotal)}`));
+    linesOf(sale).forEach((i) => L.push(`${i.quantity} x ${i.productName}  ${naira(i.lineTotal)}`));
     L.push('------------------------------');
     L.push(`Subtotal: ${naira(sale.subtotal)}`);
     if (sale.discount) L.push(`Discount: -${naira(sale.discount)}`);
     L.push(`TOTAL: ${naira(sale.total)}`);
+    if (balanceOf(sale) > 0) { L.push(`Paid: ${naira(sale.amountPaid || 0)}`); L.push(`BALANCE DUE: ${naira(balanceOf(sale))}`); }
     L.push(`Payment: ${sale.paymentMethod}`);
     if (sale.staffName) L.push(`Served by: ${sale.staffName}`);
     if (sale.customerName) L.push(`Customer: ${sale.customerName}`);
@@ -152,7 +163,7 @@ export default function ReceiptScreen({ route }: Props) {
           <Text style={styles.muted}>{new Date(sale.createdAt).toLocaleString()}</Text>
 
           <View style={styles.hr} />
-          {sale.items.map((i, idx) => (
+          {linesOf(sale).map((i, idx) => (
             <View key={idx} style={styles.itemRow}>
               <Text style={styles.itemName}>{i.quantity} × {i.productName}</Text>
               <Text style={styles.itemTotal}>{naira(i.lineTotal)}</Text>
@@ -163,6 +174,12 @@ export default function ReceiptScreen({ route }: Props) {
           <View style={styles.totRow}><Text style={styles.totLbl}>Subtotal</Text><Text style={styles.totVal}>{naira(sale.subtotal)}</Text></View>
           {sale.discount ? <View style={styles.totRow}><Text style={styles.totLbl}>Discount</Text><Text style={styles.totVal}>-{naira(sale.discount)}</Text></View> : null}
           <View style={styles.grandRow}><Text style={styles.grandLbl}>TOTAL</Text><Text style={styles.grandVal}>{naira(sale.total)}</Text></View>
+          {balanceOf(sale) > 0 ? (
+            <>
+              <View style={styles.totRow}><Text style={styles.totLbl}>Paid</Text><Text style={styles.totVal}>{naira(sale.amountPaid || 0)}</Text></View>
+              <View style={styles.grandRow}><Text style={[styles.grandLbl, { color: '#B91C1C' }]}>BALANCE DUE</Text><Text style={[styles.grandVal, { color: '#B91C1C' }]}>{naira(balanceOf(sale))}</Text></View>
+            </>
+          ) : null}
 
           <View style={styles.metaRow}><Text style={styles.metaLbl}>Payment</Text><Text style={styles.pill}>{sale.paymentMethod}</Text></View>
           {sale.staffName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Served by</Text><Text style={styles.metaVal}>{sale.staffName}</Text></View> : null}

@@ -23,6 +23,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
+import { pendingVisits, syncVisits, discardQueuedVisit, type QueuedVisit } from '../utils/visitQueue';
 
 interface Status {
   patientCount: number;
@@ -87,6 +88,21 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
   }, [navigation]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Upload visits recorded offline (farm / house calls) whenever this opens.
+  const [queued, setQueued] = useState<QueuedVisit[]>([]);
+  const runSync = useCallback(async () => {
+    const before = await pendingVisits();
+    if (!before.length) { setQueued([]); return; }
+    const r = await syncVisits();
+    setQueued(await pendingVisits());
+    if (r.uploaded) showAlert('Uploaded', `${r.uploaded} visit${r.uploaded === 1 ? '' : 's'} recorded offline ${r.uploaded === 1 ? 'is' : 'are'} now saved.`);
+  }, []);
+  useFocusEffect(useCallback(() => { runSync(); }, [runSync]));
+  const discard = (v: QueuedVisit) => showAlert('Discard this visit?', `The offline visit for ${v.patientName} could not be uploaded (${v.lastError}). Discard it?`, [
+    { text: 'Keep', style: 'cancel' },
+    { text: 'Discard', style: 'destructive', onPress: async () => { await discardQueuedVisit(v.clientRef); setQueued(await pendingVisits()); } },
+  ]);
 
   const onSearch = (text: string) => {
     setSearch(text);
@@ -154,6 +170,34 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
             </View>
             <Text style={styles.statusArrow}>›</Text>
           </TouchableOpacity>
+
+          {queued.length > 0 && (
+            <View style={styles.queueCard}>
+              <Text style={styles.queueTitle}>📶 {queued.length} visit{queued.length === 1 ? '' : 's'} saved on this phone, waiting to upload</Text>
+              {queued.map((v) => (
+                <Text key={v.clientRef} style={styles.queueRow} onPress={v.lastError ? () => discard(v) : undefined}>
+                  • {v.patientName} — {new Date(v.queuedAt).toLocaleString('en-GB')}{v.lastError ? `  ⚠️ ${v.lastError} (tap)` : ''}
+                </Text>
+              ))}
+              <TouchableOpacity onPress={runSync}><Text style={styles.queueBtn}>Try upload now</Text></TouchableOpacity>
+            </View>
+          )}
+
+          {/* Clinic tools — diary, reminders, money */}
+          <View style={styles.toolGrid}>
+            {[
+              ['📅', 'Diary', 'Appointments, walk-ins, house calls', 'Diary'],
+              ['🔔', 'Reminders', 'Vaccines, deworming, re-checks due', 'Reminders'],
+              ['💵', 'Unpaid bills', 'Balances owed by clients', 'Outstanding'],
+              ['🏷️', 'Fee list', 'Your prices for services', 'FeeList'],
+            ].map(([icon, title, desc, route]) => (
+              <TouchableOpacity key={route} style={styles.tool} onPress={() => navigation.navigate(route)} activeOpacity={0.85}>
+                <Text style={styles.toolIcon}>{icon}</Text>
+                <Text style={styles.toolTitle}>{title}</Text>
+                <Text style={styles.toolDesc}>{desc}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
 
           {/* Hospital tools — wards, surgery, grooming, procedures */}
           <TouchableOpacity style={styles.clinicalCard} onPress={() => navigation.navigate('Clinical')} activeOpacity={0.85}>
@@ -247,6 +291,15 @@ const styles = StyleSheet.create({
   statusText:  { fontSize: 13, color: '#0F766E', marginTop: 3 },
   statusArrow: { fontSize: 26, color: TEAL, fontWeight: '900' },
 
+  queueCard: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FCD34D', borderRadius: 14, padding: 12, marginBottom: 14 },
+  queueTitle: { fontWeight: '800', color: '#92400E', marginBottom: 4 },
+  queueRow: { color: '#92400E', fontSize: 12, marginTop: 2 },
+  queueBtn: { color: TEAL, fontWeight: '800', marginTop: 8 },
+  toolGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
+  tool: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#E5E7EB' },
+  toolIcon: { fontSize: 22 },
+  toolTitle: { fontWeight: '900', color: '#111827', marginTop: 4 },
+  toolDesc: { fontSize: 11, color: '#6B7280', marginTop: 2 },
   clinicalCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECFEFF', borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: '#A5F3FC' },
   clinicalIcon: { fontSize: 24, marginRight: 12 },
   clinicalTitle: { fontSize: 15, fontWeight: '800', color: '#0E7490' },

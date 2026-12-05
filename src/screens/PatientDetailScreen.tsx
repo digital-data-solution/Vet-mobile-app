@@ -24,6 +24,8 @@ import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
 import Dropdown from '../components/Dropdown';
 import WeightChart from '../components/WeightChart';
+import RecordPaymentModal from '../components/RecordPaymentModal';
+import { money } from '../utils/money';
 import {
   SPECIES, SEX, VACCINES, DEWORMERS, ECTOPARASITICIDES, PREVENTIVE_KINDS, GROUP_SPECIES, breedsFor, sexLabel, sexFromLabel,
 } from '../constants/clinicalOptions';
@@ -65,6 +67,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const patientId: string = route?.params?.patientId;
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState(true);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [paying, setPaying] = useState<any | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [eName, setEName] = useState(''); const [eSpecies, setESpecies] = useState('');
@@ -97,6 +101,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, { method: 'GET' });
       if (res.ok && res.body?.data) setPatient(res.body.data);
       else showAlert('Error', res.body?.message || 'Could not load patient.');
+      businessFetch(`/api/v1/practice/patients/${patientId}/invoices`, { method: 'GET' })
+        .then((r) => { if (r.ok) setInvoices(r.body?.data || []); }).catch(() => {});
     } catch {
       showAlert('Error', 'Could not load patient. Pull to refresh.');
     } finally {
@@ -163,6 +169,12 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     if (!patient) return;
     const { treatments, vaccinations, labResults, clinic, ...lite } = patient;
     navigation.navigate('VisitRecord', { patient: lite, visit });
+  };
+
+  const billVisit = (visit?: Treatment) => {
+    if (!patient) return;
+    const { treatments, vaccinations, labResults, clinic, ...lite } = patient;
+    navigation.navigate('Invoice', { patient: lite, visit });
   };
 
   const docName = (kind: string, v: Treatment) => `${kind}-${patient?.name || 'patient'}-${(v.date || '').slice(0, 10)}.pdf`.replace(/\s+/g, '-');
@@ -338,11 +350,32 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'rx', 'pdf')}><Text style={styles.actText}>℞ Prescription</Text></TouchableOpacity>
               <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>🖨️ Print</Text></TouchableOpacity>
               <TouchableOpacity style={[styles.actBtn, { borderColor: '#25D366' }]} onPress={() => whatsAppVisit(t)}><Text style={[styles.actText, { color: '#128C7E' }]}>WhatsApp owner</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.actBtn, { borderColor: '#4338CA' }]} onPress={() => billVisit(t)}><Text style={[styles.actText, { color: '#4338CA' }]}>🧾 Bill</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => deleteVisit(t._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
             </View>
           </View>
         );
       })}
+
+      <View style={styles.rowBetween}>
+        <Text style={styles.sectionTitle}>🧾 Bills & Payments</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={() => billVisit()}><Text style={styles.addBtnText}>+ New bill</Text></TouchableOpacity>
+      </View>
+      {invoices.length === 0 ? <Text style={styles.empty}>No bills yet. Tap “🧾 Bill” on a visit.</Text> : invoices.map((inv) => (
+        <View key={inv._id} style={styles.entryCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.entryTitle}>{fmt(inv.createdAt)} · {money(inv.total)}</Text>
+            <Text style={[styles.statusPill, { color: inv.balance > 0 ? '#B91C1C' : '#059669', borderColor: inv.balance > 0 ? '#B91C1C' : '#059669' }]}>
+              {inv.paymentStatus === 'paid' ? 'PAID' : inv.paymentStatus === 'part_paid' ? 'PART PAID' : 'UNPAID'}
+            </Text>
+          </View>
+          {inv.balance > 0 ? <Text style={[styles.entryMeta, { color: '#B91C1C', fontWeight: '800' }]}>Balance {money(inv.balance)}</Text> : null}
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.actBtn} onPress={() => navigation.navigate('Receipt', { saleId: inv._id })}><Text style={styles.actText}>View / print</Text></TouchableOpacity>
+            {inv.balance > 0 ? <TouchableOpacity style={styles.actBtn} onPress={() => setPaying(inv)}><Text style={styles.actText}>💵 Record payment</Text></TouchableOpacity> : null}
+          </View>
+        </View>
+      ))}
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>🧪 Lab Results</Text>
@@ -367,6 +400,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         </View>
       ))}
     </ScrollView>
+
+    <RecordPaymentModal sale={paying} onClose={() => setPaying(null)} onSaved={fetchPatient} />
 
     {/* Edit patient modal */}
     <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>

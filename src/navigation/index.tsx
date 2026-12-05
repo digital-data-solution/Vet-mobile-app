@@ -66,6 +66,12 @@ import PracticeUpgradeScreen        from '../screens/PracticeUpgradeScreen';
 import ClientDetailScreen           from '../screens/ClientDetailScreen';
 import PatientDetailScreen          from '../screens/PatientDetailScreen';
 import VisitRecordScreen            from '../screens/VisitRecordScreen';
+import InvoiceScreen                from '../screens/InvoiceScreen';
+import FeeListScreen                from '../screens/FeeListScreen';
+import OutstandingScreen            from '../screens/OutstandingScreen';
+import ControlledRegisterScreen     from '../screens/ControlledRegisterScreen';
+import DiaryScreen                  from '../screens/DiaryScreen';
+import RemindersScreen              from '../screens/RemindersScreen';
 import BusinessScreen               from '../screens/BusinessScreen';
 import InventoryScreen              from '../screens/InventoryScreen';
 import ProductDetailScreen          from '../screens/ProductDetailScreen';
@@ -167,6 +173,12 @@ export type RootStackParamList = {
   ClientDetail:           { clientId: string; client?: any };
   PatientDetail:          { patientId: string };
   VisitRecord:            { patient: any; visit?: any };
+  Invoice:                { patient: any; visit?: any };
+  FeeList:                undefined;
+  Outstanding:            undefined;
+  ControlledRegister:     undefined;
+  Diary:                  undefined;
+  Reminders:              undefined;
   Business:               undefined;
   Inventory:              undefined;
   ProductDetail:          { productId: string };
@@ -742,6 +754,12 @@ export default function AppNavigator() {
                 <RootStack.Screen name="ClientDetail"    component={ClientDetailScreen}    options={{ headerShown: true, title: 'Client' }} />
                 <RootStack.Screen name="PatientDetail"   component={PatientDetailScreen}   options={{ headerShown: true, title: 'Patient' }} />
                 <RootStack.Screen name="VisitRecord"     component={VisitRecordScreen}     options={{ headerShown: true, title: 'Visit Record' }} />
+                <RootStack.Screen name="Invoice"         component={InvoiceScreen}         options={{ headerShown: true, title: 'Bill this visit' }} />
+                <RootStack.Screen name="FeeList"         component={FeeListScreen}         options={{ headerShown: true, title: 'Fee List' }} />
+                <RootStack.Screen name="Outstanding"     component={OutstandingScreen}     options={{ headerShown: true, title: 'Unpaid Bills' }} />
+                <RootStack.Screen name="ControlledRegister" component={ControlledRegisterScreen} options={{ headerShown: true, title: 'Controlled-Drug Register' }} />
+                <RootStack.Screen name="Diary" component={DiaryScreen} options={{ headerShown: true, title: 'Diary' }} />
+                <RootStack.Screen name="Reminders" component={RemindersScreen} options={{ headerShown: true, title: 'Reminders' }} />
                 <RootStack.Screen name="PracticeUpgrade" component={PracticeUpgradeScreen} options={{ headerShown: true, title: 'Practice Records' }} />
                 <RootStack.Screen name="BusinessUpgrade" component={BusinessUpgradeScreen} options={{ headerShown: true, title: 'Business Suite' }} />
                 <RootStack.Screen name="PaystackWebView" component={PaystackWebView}       options={{ headerShown: false }} />
@@ -905,6 +923,12 @@ export default function AppNavigator() {
                   component={VisitRecordScreen}
                   options={{ headerShown: true, title: 'Visit Record' }}
                 />
+                <RootStack.Screen name="Invoice" component={InvoiceScreen} options={{ headerShown: true, title: 'Bill this visit' }} />
+                <RootStack.Screen name="FeeList" component={FeeListScreen} options={{ headerShown: true, title: 'Fee List' }} />
+                <RootStack.Screen name="Outstanding" component={OutstandingScreen} options={{ headerShown: true, title: 'Unpaid Bills' }} />
+                <RootStack.Screen name="ControlledRegister" component={ControlledRegisterScreen} options={{ headerShown: true, title: 'Controlled-Drug Register' }} />
+                <RootStack.Screen name="Diary" component={DiaryScreen} options={{ headerShown: true, title: 'Diary' }} />
+                <RootStack.Screen name="Reminders" component={RemindersScreen} options={{ headerShown: true, title: 'Reminders' }} />
                 <RootStack.Screen
                   name="ProfessionalOnboarding"
                   component={ProfessionalOnboardingScreen}

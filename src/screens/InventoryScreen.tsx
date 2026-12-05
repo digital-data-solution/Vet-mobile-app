@@ -48,7 +48,7 @@ export default function InventoryScreen({ navigation }: Props) {
   const [scanOpen, setScanOpen] = useState(false);
   const emptyForm = {
     name: '', sku: '', barcode: '', sellPrice: '', costPrice: '', quantity: '', unit: '', category: '', lowStockThreshold: '',
-    trackBatches: false, stockPolicy: 'FEFO' as 'FEFO' | 'FIFO', lotNumber: '', expiryDate: '',
+    trackBatches: false, stockPolicy: 'FEFO' as 'FEFO' | 'FIFO', lotNumber: '', expiryDate: '', nafdacNo: '', supplier: '', isControlled: false,
   };
   const [form, setForm]         = useState(emptyForm);
 
@@ -87,6 +87,9 @@ export default function InventoryScreen({ navigation }: Props) {
           category: form.category.trim() || undefined,
           lowStockThreshold: form.lowStockThreshold ? parseInt(form.lowStockThreshold, 10) : undefined,
           trackBatches: form.trackBatches,
+          nafdacNo: form.nafdacNo.trim() || undefined,
+          supplier: form.supplier.trim() || undefined,
+          isControlled: form.isControlled,
           stockPolicy: form.stockPolicy,
           lotNumber: form.trackBatches ? (form.lotNumber.trim() || undefined) : undefined,
           expiryDate: form.trackBatches ? (form.expiryDate.trim() || undefined) : undefined,
@@ -202,6 +205,20 @@ export default function InventoryScreen({ navigation }: Props) {
               <Field label="Category" value={form.category} onChangeText={(t: string) => setForm({ ...form, category: t })} half />
               <Field label="Low-stock at" value={form.lowStockThreshold} onChangeText={(t: string) => setForm({ ...form, lowStockThreshold: t })} keyboardType="numeric" half />
             </View>
+
+            <View style={styles.two}>
+              <Field label="NAFDAC no. (drugs)" value={form.nafdacNo} onChangeText={(t: string) => setForm({ ...form, nafdacNo: t })} half />
+              <Field label="Supplier" value={form.supplier} onChangeText={(t: string) => setForm({ ...form, supplier: t })} half />
+            </View>
+            <TouchableOpacity style={styles.toggleRow} onPress={() => setForm({ ...form, isControlled: !form.isControlled })}>
+              <View style={[styles.checkbox, form.isControlled && styles.checkboxOn]}>
+                {form.isControlled ? <Text style={styles.checkTick}>✓</Text> : null}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toggleTitle}>🔒 Controlled drug</Text>
+                <Text style={styles.toggleHint}>Ketamine, diazepam, tramadol, pentobarbital… Every movement goes into the controlled-drug register.</Text>
+              </View>
+            </TouchableOpacity>
 
             {/* Batch / expiry tracking (opt-in) */}
             <TouchableOpacity style={styles.toggleRow} onPress={() => setForm({ ...form, trackBatches: !form.trackBatches })}>

@@ -23,6 +23,7 @@ import {
 } from '../constants/clinicalOptions';
 import { FOOD_ANIMALS, prescriptionWarnings, vitalFlag } from '../utils/clinicalSafety';
 import type { PatientLite, Visit } from '../utils/casePrint';
+import { isNetworkFailure, newClientRef, queueVisit } from '../utils/visitQueue';
 
 const TEAL = '#0D9488';
 const VISIT_TYPES = ['Sick visit / Consultation', 'Recheck / Follow-up', 'Vaccination / Preventive', 'Emergency', 'Surgery',
@@ -137,6 +138,8 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
   const [attachments, setAttachments] = useState(visit?.attachments || []);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  // One id per new visit: makes saving idempotent, online or offline.
+  const [clientRef] = useState(() => (visit ? '' : newClientRef()));
 
   const weightNum = n(weight) ?? patient.weightKg;
   const warnings = useMemo(() => prescriptionWarnings(rxs, patient.species, patient.breed, patient.allergies),
@@ -221,8 +224,14 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
     try {
       const res = visit
         ? await businessFetch(`/api/v1/practice/treatments/${visit._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        : await businessFetch(`/api/v1/practice/patients/${patient._id}/treatments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        : await businessFetch(`/api/v1/practice/patients/${patient._id}/treatments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, clientRef }) });
       if (res.ok && res.body?.success) navigation.goBack();
+      else if (!visit && isNetworkFailure(res)) {
+        // No internet (farm / house call): keep it on the phone and upload later.
+        await queueVisit({ clientRef, patientId: patient._id, patientName: patient.name, body });
+        showAlert('Saved on this phone', 'No internet right now. This visit is stored on the phone and will upload automatically when you open Practice Records with a connection.');
+        navigation.goBack();
+      }
       else showAlert('Could not save', res.body?.message || 'Please try again.');
     } catch {
       showAlert('No connection', 'Please check your connection and try again. Your entries are still on this screen.');
