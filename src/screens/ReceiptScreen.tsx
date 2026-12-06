@@ -34,8 +34,16 @@ interface Business {
   paymentDetails?: string | null; vetName?: string | null; vcnNumber?: string | null;
 }
 interface PatientInfo { name: string; species?: string | null; breed?: string | null }
-interface ZatcaInfo { qrDataUrl: string; invoiceNo: number; uuid?: string; sellerNameAr?: string | null; vatNumber?: string | null; crNumber?: string | null; address?: string | null }
-interface CreditInfo { _id: string; invoiceNo?: number | null; reason: string; total: number; refunded: number; createdAt: string; qrDataUrl?: string | null }
+interface ZatcaInfo { qrDataUrl: string; signed?: boolean; reportStatus?: string | null; invoiceNo: number; uuid?: string; sellerNameAr?: string | null; vatNumber?: string | null; crNumber?: string | null; address?: string | null }
+interface CreditInfo { _id: string; invoiceNo?: number | null; reason: string; total: number; refunded: number; createdAt: string; qrDataUrl?: string | null; signed?: boolean; reportStatus?: string | null }
+
+// Phase 2: has this document reached ZATCA (Fatoora)?
+function ZatcaBadge({ status }: { status?: string | null }) {
+  const m = status === 'REPORTED' ? { t: '✓ Reported to ZATCA · تم الإبلاغ', c: '#047857' }
+    : status === 'REJECTED' ? { t: '⚠ ZATCA rejected — check Receipt Settings', c: '#DC2626' }
+      : { t: '⏳ Sending to ZATCA…', c: '#B45309' };
+  return <Text style={{ textAlign: 'center', color: m.c, fontSize: 12, fontWeight: '700', marginTop: 4 }}>{m.t}</Text>;
+}
 
 // "5 Dec 2026, 09:53" — never 12/5/2026, which reads as 12 May in Nigeria.
 // With the business's UTC offset (e.g. Riyadh +180) the time is shown in the
@@ -284,9 +292,11 @@ export default function ReceiptScreen({ route }: Props) {
               <Text style={styles.payTitle}>CANCELLED by {cnNo} · {fmtDay(credit.createdAt)}</Text>
               <Text style={styles.payText}>Reason: {credit.reason}{credit.refunded ? `\nRefunded: ${naira(credit.refunded)}` : ''}</Text>
               {credit.qrDataUrl ? <Image source={{ uri: credit.qrDataUrl }} style={styles.qrSmall} /> : null}
+              {credit.signed ? <ZatcaBadge status={credit.reportStatus} /> : null}
             </View>
           ) : null}
           {zatca ? <Image source={{ uri: zatca.qrDataUrl }} style={styles.qr} /> : null}
+          {zatca?.signed ? <ZatcaBadge status={zatca.reportStatus} /> : null}
           <Text style={styles.footer}>{business.footerNote || 'Thank you for your patronage!'}</Text>
         </View>
       </ScrollView>
@@ -338,7 +348,7 @@ export default function ReceiptScreen({ route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  qr: { width: 150, height: 150, alignSelf: 'center', marginTop: 14 },
+  qr: { width: 170, height: 170, alignSelf: 'center', marginTop: 14 },
   qrSmall: { width: 90, height: 90, marginTop: 6 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },

@@ -22,6 +22,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { businessFetch, uploadFile } from '../api/client';
 import { supabase } from '../api/supabase';
 import { showAlert } from '../utils/alert';
+import { getStaffSession } from '../utils/businessSession';
 import { CURRENCIES, setCurrencySymbol, symbolForCode } from '../utils/money';
 import { LANGUAGES, setLanguage } from '../i18n';
 
@@ -85,6 +86,28 @@ export default function ReceiptSettingsScreen(_props: Props) {
   const [confirmPw, setConfirmPw] = useState('');
   const [savingPw, setSavingPw] = useState(false);
 
+  // ZATCA phase 2 (Fatoora) connection
+  const isTrial = !!getStaffSession()?.staff?.trial;
+  const [zs, setZs] = useState<any>(null);
+  const [otp, setOtp] = useState(isTrial ? '123345' : '');
+  const [connecting, setConnecting] = useState(false);
+  const loadZatca = useCallback(async () => {
+    const r = await businessFetch('/api/v1/business/reports/zatca', { method: 'GET' });
+    if (r.ok) setZs(r.body?.data || null);
+  }, []);
+  const connectZatca = async () => {
+    setConnecting(true);
+    try {
+      const r = await businessFetch('/api/v1/business/reports/zatca/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ otp }) });
+      if (r.ok) { setZs(r.body?.data || null); showAlert('Connected to ZATCA ✅', r.body?.message || 'Done.'); }
+      else showAlert('Not connected', r.body?.message || 'ZATCA did not accept the request.');
+    } finally { setConnecting(false); }
+  };
+  const retryZatca = async () => {
+    const r = await businessFetch('/api/v1/business/reports/zatca/retry', { method: 'POST' });
+    if (r.ok) setZs(r.body?.data || null);
+  };
+
   const load = useCallback(async () => {
     try {
       const res = await businessFetch('/api/v1/business/reports/settings', { method: 'GET' });
@@ -102,7 +125,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
     } finally { setLoading(false); }
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); loadZatca(); }, [load, loadZatca]));
 
   const set = (k: keyof Profile) => (v: any) => setP((prev) => ({ ...prev, [k]: v }));
   const setTax = (k: keyof Tax) => (v: any) => setP((prev) => ({ ...prev, tax: { ...(prev.tax || {}), [k]: v } }));
@@ -336,7 +359,34 @@ export default function ReceiptSettingsScreen(_props: Props) {
                 ? '✅ Ready: new sales will print as ZATCA simplified tax invoices with QR code.'
                 : '⚠️ Needs a valid VAT number and VAT 15% switched on before it can be saved.'}
             </Text>
-            <Text style={styles.hintText}>Phase 2 (sending each invoice live to ZATCA's Fatoora platform) is being added; this covers phase 1 (generation + QR).</Text>
+            <View style={{ marginTop: 14, padding: 12, borderRadius: 10, backgroundColor: zs?.status === 'active' ? '#ECFDF5' : '#F9FAFB', borderWidth: 1, borderColor: zs?.status === 'active' ? '#A7F3D0' : '#E5E7EB' }}>
+              <Text style={{ fontWeight: '800', color: '#111827' }}>Phase 2 — connect to ZATCA (Fatoora)</Text>
+              {zs?.status === 'active' ? (
+                <>
+                  <Text style={[styles.hintText, { color: '#065F46' }]}>
+                    ✅ Connected{zs.env && zs.env !== 'production' ? ` (ZATCA ${zs.env === 'sandbox' ? 'test system' : 'simulation'})` : ''}. Every invoice and credit note is digitally signed and reported to ZATCA automatically.
+                  </Text>
+                  <Text style={styles.hintText}>Reported: {zs.counts?.reported || 0} · Waiting: {zs.counts?.pending || 0}{zs.counts?.rejected ? ` · Rejected: ${zs.counts.rejected}` : ''}</Text>
+                  {zs.counts?.pending ? (
+                    <TouchableOpacity style={styles.secondaryBtn} onPress={retryZatca}><Text style={styles.secondaryBtnText}>Send waiting invoices now</Text></TouchableOpacity>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Text style={styles.hintText}>
+                    1. Save the details above.  2. Log in to fatoora.zatca.gov.sa → Onboard new solution unit/device → get a 6-digit OTP.  3. Enter it here and tap Connect. Takes about 20 seconds.
+                  </Text>
+                  {zs?.missing?.length ? <Text style={[styles.hintText, { color: '#B45309' }]}>Still needed (then Save): {zs.missing.join(' · ')}</Text> : null}
+                  {zs?.lastError ? <Text style={[styles.hintText, { color: '#DC2626' }]}>Last attempt: {zs.lastError}</Text> : null}
+                  {isTrial ? <Text style={styles.hintText}>Trial: connects to ZATCA's official test system. Test OTP 123345 is filled in.</Text> : null}
+                  <View style={styles.field}><Text style={styles.label}>OTP from Fatoora portal</Text>
+                    <TextInput style={styles.input} value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))} placeholder="6 digits" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
+                  <TouchableOpacity style={styles.secondaryBtn} onPress={connectZatca} disabled={connecting || otp.length !== 6}>
+                    {connecting ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>Connect to ZATCA</Text>}
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
           </>
         ) : null}
       </View>
