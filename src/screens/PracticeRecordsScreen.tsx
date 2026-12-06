@@ -30,6 +30,7 @@ interface Status {
   freePatientLimit: number;
   atLimit: boolean;
   addonActive: boolean;
+  includedInBusinessSuite?: boolean;
   daysRemaining: number;
   planLabel?: string;
   planTier?: string;
@@ -154,7 +155,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
       ListHeaderComponent={
         <>
           {/* Status */}
-          <TouchableOpacity style={styles.statusCard} onPress={() => navigation.navigate('PracticeUpgrade')} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.statusCard} onPress={() => navigation.navigate(status?.includedInBusinessSuite ? 'BusinessUpgrade' : 'PracticeUpgrade')} activeOpacity={0.85}>
             <View style={{ flex: 1 }}>
               <Text style={styles.statusTitle}>
                 {status?.planLabel ? `${status.planLabel}: ` : ''}
@@ -163,7 +164,9 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
                   : t('practice.patients', { count: status?.patientCount ?? 0, limit: status?.maxPatients ?? status?.freePatientLimit ?? 5 })}
               </Text>
               <Text style={styles.statusText}>
-                {status?.addonActive
+                {status?.includedInBusinessSuite
+                  ? `Included in your Business Suite plan · ${status.daysRemaining} day${status.daysRemaining === 1 ? '' : 's'} left`
+                  : status?.addonActive
                   ? t('practice.daysRemaining', { count: status.daysRemaining })
                   : status?.atLimit ? t('practice.freeLimitReached') : t('practice.seePlans')}
               </Text>
