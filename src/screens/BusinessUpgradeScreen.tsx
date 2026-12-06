@@ -11,19 +11,29 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { storePaystackCallbacks } from '../utils/paystackCallbackStore';
+import { getCurrencySymbol } from '../utils/money';
 
 interface Package { days: number; price: number; label: string; }
+interface Tier {
+  key: string; label: string; blurb?: string;
+  maxPatients: number | null; maxProducts: number | null; maxSeats: number | null;
+  priceNGN: number | null; priceNGNYear?: number | null;
+}
+const SELF_SERVE = ['starter', 'clinic', 'hospital'];
+const lim = (n: number | null) => (n == null ? 'Unlimited' : n.toLocaleString());
 interface Status {
   productCount: number; freeProductLimit: number; atLimit: boolean;
   addonActive: boolean; activeUntil: string | null; daysRemaining: number;
   includedSeats?: number; seatsPaid?: number; staffCount?: number; perSeatPrice?: number;
+  planTier?: string; planLabel?: string;
 }
 interface Props { navigation: any; route?: any; }
 
 export default function BusinessUpgradeScreen({ navigation, route }: Props) {
   const seatsMode = route?.params?.seats === true;
   const [loading, setLoading]   = useState(true);
-  const [paying, setPaying]     = useState<number | null>(null);
+  const [paying, setPaying]     = useState<string | null>(null);
+  const [tiers, setTiers]       = useState<Tier[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [benefits, setBenefits] = useState<string[]>([]);
   const [status, setStatus]     = useState<Status | null>(null);
@@ -39,6 +49,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
       ]);
       if (priceRes.ok && priceRes.body?.data) {
         setPackages(priceRes.body.data.packages || []);
+        setTiers(priceRes.body.data.tiers || []);
         setBenefits(priceRes.body.data.benefits || []);
       }
       if (statusRes.ok && statusRes.body?.data) setStatus(statusRes.body.data);
@@ -53,7 +64,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
 
   const onSuccess = useCallback(async (reference: string) => {
     await load();
-    showAlert('Unlocked!', `Payment confirmed (Ref: ${reference}). Your Clinic plan is now active.`);
+    showAlert('Unlocked!', `Payment confirmed (Ref: ${reference}). Your new plan is now active.`);
   }, [load]);
 
   const openPaystackWebView = useCallback((authorization_url: string, reference: string, amount: number) => {
@@ -65,12 +76,12 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
     else navigation.navigate('PaystackWebView', params);
   }, [navigation, onSuccess]);
 
-  const buy = async (days: number) => {
-    setPaying(days);
+  const buy = async (tier: string, period: 'month' | 'year') => {
+    setPaying(`${tier}:${period}`);
     try {
       const res = await businessFetch('/api/v1/business/pay', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ days }),
+        body: JSON.stringify({ tier, period }),
       });
       if (res.ok && res.body?.success) {
         const { authorization_url, reference, amount } = res.body.data;
@@ -106,6 +117,8 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
       setBuyingSeats(false);
     }
   };
+
+  const isNaira = getCurrencySymbol() === '₦';
 
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#4338CA" /></View>;
 
@@ -169,12 +182,12 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
       {status && (
         <View style={styles.statusCard}>
           <Text style={styles.statusTitle}>
-            {status.addonActive ? '✨ Business Suite active' : `${status.productCount} of ${status.freeProductLimit} free products used`}
+            {status.addonActive ? `✨ ${status.planLabel || 'Business Suite'} plan active` : `${status.productCount} of ${status.freeProductLimit} free products used`}
           </Text>
           {status.addonActive ? (
             <Text style={styles.statusText}>{status.daysRemaining} day{status.daysRemaining === 1 ? '' : 's'} remaining. Buy again to extend.</Text>
           ) : status.atLimit ? (
-            <Text style={styles.statusText}>You've reached the free limit — upgrade to the Clinic plan below.</Text>
+            <Text style={styles.statusText}>You've reached the free limit — choose a plan below.</Text>
           ) : (
             <Text style={styles.statusText}>{status.freeProductLimit - status.productCount} free product slot{status.freeProductLimit - status.productCount === 1 ? '' : 's'} left. Sales reps need an upgrade.</Text>
           )}
@@ -187,21 +200,48 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
         </View>
       )}
 
-      {packages.map((pkg) => (
-        <View key={pkg.days} style={styles.pkgCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.pkgLabel}>Clinic plan · {pkg.label}</Text>
-            <Text style={styles.pkgDays}>Up to 600 products & 8 staff, for {pkg.days} days</Text>
+      {tiers.filter((t) => SELF_SERVE.includes(t.key)).map((t) => {
+        const current = status?.addonActive && status?.planTier === t.key;
+        const monthly = t.priceNGN ?? 0;
+        const yearly = t.priceNGNYear ?? monthly * 12;
+        const saving = monthly * 12 - yearly;
+        return (
+          <View key={t.key} style={[styles.tierCard, current && styles.tierCardCurrent]}>
+            <Text style={styles.pkgLabel}>{t.label}{current ? '  · your plan' : ''}</Text>
+            {!!t.blurb && <Text style={styles.pkgDays}>{t.blurb}</Text>}
+            <Text style={styles.tierLimits}>
+              {lim(t.maxPatients)} patients · {lim(t.maxProducts)} products · {lim(t.maxSeats)} staff logins
+            </Text>
+            {isNaira ? (
+              <View style={styles.tierBtns}>
+                <TouchableOpacity style={[styles.buyBtn, styles.tierBtn, paying === `${t.key}:month` && styles.buyBtnDisabled]}
+                  disabled={paying !== null} onPress={() => buy(t.key, 'month')}>
+                  {paying === `${t.key}:month` ? <ActivityIndicator color="#fff" /> : <Text style={styles.buyBtnText}>₦{monthly.toLocaleString()} / month</Text>}
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.buyBtn, styles.tierBtn, styles.yearBtn, paying === `${t.key}:year` && styles.buyBtnDisabled]}
+                  disabled={paying !== null} onPress={() => buy(t.key, 'year')}>
+                  {paying === `${t.key}:year` ? <ActivityIndicator color="#fff" /> : (
+                    <Text style={styles.buyBtnText}>₦{yearly.toLocaleString()} / year{saving > 0 ? `
+save ₦${saving.toLocaleString()}` : ''}</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            ) : null}
           </View>
-          <TouchableOpacity
-            style={[styles.buyBtn, paying === pkg.days && styles.buyBtnDisabled]}
-            disabled={paying !== null}
-            onPress={() => buy(pkg.days)}
-          >
-            {paying === pkg.days ? <ActivityIndicator color="#fff" /> : <Text style={styles.buyBtnText}>₦{pkg.price.toLocaleString()}</Text>}
-          </TouchableOpacity>
-        </View>
-      ))}
+        );
+      })}
+
+      <View style={styles.tierCard}>
+        <Text style={styles.pkgLabel}>Enterprise</Text>
+        <Text style={styles.pkgDays}>Chains and clinics with branches: unlimited patients, products and staff.</Text>
+        <Text style={styles.tierLimits}>Price by agreement. Message Xpress Vet on WhatsApp.</Text>
+      </View>
+
+      {!isNaira && (
+        <Text style={styles.footNote}>
+          Prices for your country are agreed directly with our team. Please message Xpress Vet on WhatsApp and we will set up your plan.
+        </Text>
+      )}
 
       <Text style={styles.footNote}>
         One-off payment, separate from your subscription. Time stacks if you buy again before it runs out.
@@ -232,5 +272,11 @@ const styles = StyleSheet.create({
   stepBtn:        { width: 40, height: 40, borderRadius: 10, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#C7D2FE' },
   stepBtnText:    { color: '#4338CA', fontSize: 22, fontWeight: '900', marginTop: -2 },
   stepQty:        { fontSize: 20, fontWeight: '900', color: '#111827', minWidth: 28, textAlign: 'center' },
+  tierCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E5E7EB' },
+  tierCardCurrent: { borderColor: '#4338CA', borderWidth: 2 },
+  tierLimits: { fontSize: 13, color: '#374151', marginTop: 6, fontWeight: '600' },
+  tierBtns: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
+  tierBtn: { flex: 1, minWidth: 140 },
+  yearBtn: { backgroundColor: '#0F766E' },
   footNote: { fontSize: 12, color: '#9CA3AF', marginTop: 12, lineHeight: 18, textAlign: 'center' },
 });
