@@ -68,6 +68,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState(true);
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [used, setUsed] = useState<any[]>([]);
   const [paying, setPaying] = useState<any | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -103,6 +104,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       else showAlert('Error', res.body?.message || 'Could not load patient.');
       businessFetch(`/api/v1/practice/patients/${patientId}/invoices`, { method: 'GET' })
         .then((r) => { if (r.ok) setInvoices(r.body?.data || []); }).catch(() => {});
+      businessFetch(`/api/v1/business/clinic-use?patientId=${patientId}`, { method: 'GET' })
+        .then((r) => { if (r.ok) setUsed(r.body?.data || []); }).catch(() => {});
     } catch {
       showAlert('Error', 'Could not load patient. Pull to refresh.');
     } finally {
@@ -356,6 +359,17 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           </View>
         );
       })}
+
+      <View style={styles.rowBetween}>
+        <Text style={styles.sectionTitle}>🩺 Items used from store</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={() => patient && navigation.navigate('ClinicUse', { patient: { _id: patient._id, name: patient.name, species: patient.species } })}><Text style={styles.addBtnText}>+ Record use</Text></TouchableOpacity>
+      </View>
+      {used.length === 0 ? <Text style={styles.empty}>Drugs, fluids and consumables used on this patient appear here.</Text> : used.slice(0, 10).map((u) => (
+        <View key={u.usage} style={styles.entryCard}>
+          <Text style={styles.entryTitle}>{fmt(u.at)} · {u.by}</Text>
+          <Text style={styles.entryMeta}>{u.items.map((i: any) => `${i.name} × ${i.quantity}`).join(', ')}{u.note ? ` · ${u.note}` : ''}</Text>
+        </View>
+      ))}
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>🧾 Bills & Payments</Text>

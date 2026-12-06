@@ -4,11 +4,12 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { useFocusEffect } from '@react-navigation/native';
 import { businessFetch } from '../api/client';
 import { downloadCsv } from '../utils/print';
+import { drugRegLabel } from '../utils/money';
 
 const TEAL = '#0D9488';
 interface Entry { at: string; type: string; change: number; balance: number; by?: string; reason?: string | null; patient?: string | null; client?: string | null }
 interface Block { product: { _id: string; name: string; unit?: string; quantity: number; nafdacNo?: string }; entries: Entry[] }
-const LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Received', sale: 'Dispensed', return: 'Returned', adjustment: 'Adjusted', damage: 'Damaged / wasted' };
+const LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Received', sale: 'Dispensed', return: 'Returned', adjustment: 'Adjusted', damage: 'Damaged / wasted', clinic_use: 'Administered in clinic' };
 
 export default function ControlledRegisterScreen() {
   const [data, setData] = useState<Block[]>([]);
@@ -22,7 +23,7 @@ export default function ControlledRegisterScreen() {
 
   const exportCsv = () => {
     const q = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lines = ['Drug,NAFDAC No,Date,Entry,Change,Balance,Patient,Owner,By,Note'];
+    const lines = [`Drug,${drugRegLabel()} reg. no,Date,Entry,Change,Balance,Patient,Owner,By,Note`];
     data.forEach((b) => b.entries.forEach((e) => lines.push([b.product.name, b.product.nafdacNo, new Date(e.at).toLocaleString('en-GB'),
       LABEL[e.type] || e.type, e.change, e.balance, e.patient, e.client, e.by, e.reason].map(q).join(','))));
     downloadCsv('controlled-drug-register.csv', lines.join('\n'));
@@ -39,7 +40,7 @@ export default function ControlledRegisterScreen() {
       {data.map((b) => (
         <View key={b.product._id} style={styles.card}>
           <Text style={styles.title}>🔒 {b.product.name}</Text>
-          <Text style={styles.meta}>In stock: {b.product.quantity} {b.product.unit || ''}{b.product.nafdacNo ? ` · NAFDAC ${b.product.nafdacNo}` : ''}</Text>
+          <Text style={styles.meta}>In stock: {b.product.quantity} {b.product.unit || ''}{b.product.nafdacNo ? ` · ${drugRegLabel()} ${b.product.nafdacNo}` : ''}</Text>
           {b.entries.length === 0 ? <Text style={styles.meta}>No movements yet.</Text> : b.entries.slice().reverse().map((e, i) => (
             <View key={i} style={styles.entry}>
               <Text style={styles.entryTop}>{new Date(e.at).toLocaleString('en-GB')} · {LABEL[e.type] || e.type} <Text style={{ color: e.change < 0 ? '#B91C1C' : '#065F46' }}>{e.change > 0 ? '+' : ''}{e.change}</Text> → bal {e.balance}</Text>

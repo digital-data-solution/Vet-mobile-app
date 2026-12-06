@@ -3,7 +3,7 @@
  * mandatory reason — the theft-control path), edit details, archive, and the
  * product's own movement history.
  */
-import { money } from '../utils/money';
+import { money, drugRegLabel } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -29,7 +29,7 @@ function validExpiry(s: string) {
   return !isNaN(new Date(s.trim()).getTime());
 }
 
-const TYPE_LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Restock', sale: 'Sale', return: 'Return', adjustment: 'Adjustment', damage: 'Damage/Loss' };
+const TYPE_LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Restock', sale: 'Sale', return: 'Return', adjustment: 'Adjustment', damage: 'Damage/Loss', clinic_use: 'Used in clinic' };
 
 export default function ProductDetailScreen({ navigation, route }: Props) {
   const { productId } = route.params;
@@ -251,7 +251,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         <Field label="Sell price" value={edit.sellPrice} onChangeText={(t: string) => setEdit({ ...edit, sellPrice: t })} keyboardType="numeric" />
         <Field label="Cost price" value={edit.costPrice} onChangeText={(t: string) => setEdit({ ...edit, costPrice: t })} keyboardType="numeric" />
         <Field label="Low-stock alert at" value={edit.lowStockThreshold} onChangeText={(t: string) => setEdit({ ...edit, lowStockThreshold: t })} keyboardType="numeric" />
-        <Field label="NAFDAC reg. no. (drugs)" value={edit.nafdacNo} onChangeText={(t: string) => setEdit({ ...edit, nafdacNo: t })} autoCapitalize="characters" placeholder="e.g. A4-1234" />
+        <Field label={`${drugRegLabel()} reg. no. (drugs)`} value={edit.nafdacNo} onChangeText={(t: string) => setEdit({ ...edit, nafdacNo: t })} autoCapitalize="characters" placeholder="e.g. A4-1234" />
         <Field label="Supplier" value={edit.supplier} onChangeText={(t: string) => setEdit({ ...edit, supplier: t })} />
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }} onPress={() => setEdit({ ...edit, isControlled: !edit.isControlled })}>
           <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#B91C1C', backgroundColor: edit.isControlled ? '#B91C1C' : '#fff', alignItems: 'center', justifyContent: 'center' }}>

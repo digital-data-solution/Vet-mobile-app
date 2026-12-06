@@ -14,9 +14,9 @@ interface Movement {
 }
 interface Staff { _id: string; name: string; }
 
-const TYPES = ['', 'sale', 'restock', 'adjustment', 'damage', 'initial', 'return'];
-const TYPE_LABEL: Record<string, string> = { '': 'All', initial: 'Opening', restock: 'Restock', sale: 'Sale', return: 'Return', adjustment: 'Adjust', damage: 'Damage' };
-const TYPE_COLOR: Record<string, string> = { sale: '#DC2626', restock: '#059669', adjustment: '#D97706', damage: '#B91C1C', initial: '#6B7280', return: '#059669' };
+const TYPES = ['', 'sale', 'clinic_use', 'restock', 'adjustment', 'damage', 'initial', 'return'];
+const TYPE_LABEL: Record<string, string> = { '': 'All', initial: 'Opening', restock: 'Restock', sale: 'Sale', return: 'Return', adjustment: 'Adjust', damage: 'Damage', clinic_use: 'Clinic use' };
+const TYPE_COLOR: Record<string, string> = { clinic_use: '#0F766E', sale: '#DC2626', restock: '#059669', adjustment: '#D97706', damage: '#B91C1C', initial: '#6B7280', return: '#059669' };
 
 export default function AuditLogScreen() {
   const [loading, setLoading]   = useState(true);

@@ -2,7 +2,7 @@
  * InventoryScreen.tsx — product list with live stock counts, search, low-stock
  * filter, and an add-product modal. Tap a product to manage its stock & history.
  */
-import { money } from '../utils/money';
+import { money, drugRegLabel } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -208,7 +208,7 @@ export default function InventoryScreen({ navigation }: Props) {
             </View>
 
             <View style={styles.two}>
-              <Field label="NAFDAC no. (drugs)" value={form.nafdacNo} onChangeText={(t: string) => setForm({ ...form, nafdacNo: t })} half />
+              <Field label={`${drugRegLabel()} reg. no. (drugs)`} value={form.nafdacNo} onChangeText={(t: string) => setForm({ ...form, nafdacNo: t })} half />
               <Field label="Supplier" value={form.supplier} onChangeText={(t: string) => setForm({ ...form, supplier: t })} half />
             </View>
             <TouchableOpacity style={styles.toggleRow} onPress={() => setForm({ ...form, isControlled: !form.isControlled })}>

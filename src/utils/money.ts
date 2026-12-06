@@ -49,3 +49,11 @@ export function money(n: number | null | undefined, overrideSymbol?: string): st
   const v = Number(n) || 0;
   return `${s}${v.toLocaleString()}`;
 }
+
+/** Drug regulator for the business's country (from its currency): SFDA in Saudi, NAFDAC in Nigeria. */
+export function drugRegLabel(): string {
+  if (symbol === symbolForCode('SAR')) return 'SFDA';
+  if (symbol === symbolForCode('NGN')) return 'NAFDAC';
+  if (symbol === symbolForCode('AED')) return 'MOHAP';
+  return 'Drug';
+}

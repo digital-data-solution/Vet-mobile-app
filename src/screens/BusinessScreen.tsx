@@ -185,6 +185,8 @@ export default function BusinessScreen({ navigation }: Props) {
 
       {can('sell')            && <Tile icon="🧾" title="Record a Sale" desc="Ring up items — stock updates instantly" onPress={() => navigation.navigate('RecordSale')} />}
       {can('manageInventory') && <Tile icon="📦" title="Inventory" desc="Products, stock levels, restock" badge={status?.lowStockCount || 0} onPress={() => navigation.navigate('Inventory')} />}
+      {can('sell')            && <Tile icon="🩺" title="Use in clinic" desc="Drugs, IV fluids, cotton wool… taken from the store for treatment" onPress={() => navigation.navigate('ClinicUse')} />}
+      {can('viewReports')     && <Tile icon="🏪" title="Store report" desc="What came in, sold, used in clinic, damaged or missing" onPress={() => navigation.navigate('StoreReport')} />}
       {can('viewReports')     && <Tile icon="📊" title="Sales & Reports" desc="Revenue, profit, per-rep breakdown" onPress={() => navigation.navigate('SalesReport')} />}
       {can('viewReports')     && <Tile icon="📅" title="Day Close & Reports" desc="Balance the till, close each day, monthly CSV" onPress={() => navigation.navigate('DayReport')} />}
       {can('manageStaff')     && <Tile icon="👥" title="Sales Reps" desc="Add staff, set logins & permissions" onPress={() => navigation.navigate('Staff')} />}
