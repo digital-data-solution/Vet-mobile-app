@@ -30,7 +30,7 @@ interface Tax { enabled?: boolean; name?: string; rate?: number; number?: string
 interface Zatca { enabled?: boolean; sellerNameAr?: string | null; crNumber?: string | null; buildingNo?: string | null; street?: string | null; district?: string | null; city?: string | null; postalCode?: string | null }
 const isSaudiVat = (v?: string | null) => /^3\d{13}3$/.test(String(v || '').trim());
 interface Profile {
-  headerName?: string; logoUrl?: string; addressLine?: string; profilePhotoUrl?: string | null;
+  headerName?: string; logoUrl?: string; signatureUrl?: string | null; addressLine?: string; profilePhotoUrl?: string | null;
   phone?: string; email?: string; footerNote?: string; receiptPrefix?: string;
   currency?: string; currencySymbol?: string; locale?: string; tzOffsetMinutes?: number;
   city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string; zatca?: Zatca;
@@ -163,6 +163,24 @@ export default function ReceiptSettingsScreen(_props: Props) {
     } finally { setUploading(false); }
   };
 
+  const pickSignature = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to add your signature.'); return; }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 });
+    if (result.canceled || !result.assets?.[0]) return;
+    setUploading(true);
+    try {
+      let uri = result.assets[0].uri;
+      try {
+        const m = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 600 } }], { compress: 1, format: ImageManipulator.SaveFormat.PNG });
+        uri = m.uri;
+      } catch { /* use original */ }
+      const up = await uploadFile('/api/upload/asset', uri, 'signature.png', { folder: 'vet-signatures' }, 'image');
+      if (up.ok && up.body?.url) setP((prev) => ({ ...prev, signatureUrl: up.body.url }));
+      else showAlert('Upload failed', up.userMessage || 'Could not upload the signature.');
+    } finally { setUploading(false); }
+  };
+
   const save = async () => {
     setSaving(true);
     try {
@@ -170,7 +188,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
       const res = await businessFetch('/api/v1/business/reports/business-profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          headerName: p.headerName || '', logoUrl: p.logoUrl || '', addressLine: p.addressLine || '',
+          headerName: p.headerName || '', logoUrl: p.logoUrl || '', signatureUrl: p.signatureUrl || null, addressLine: p.addressLine || '',
           phone: p.phone || '', email: p.email || '', footerNote: p.footerNote || '', receiptPrefix: p.receiptPrefix || '',
           city: p.city || '', country: p.country || '', website: p.website || '', paymentDetails: p.paymentDetails || '',
           currency: p.currency || 'NGN', currencySymbol: p.currencySymbol || '₦',
@@ -258,6 +276,26 @@ export default function ReceiptSettingsScreen(_props: Props) {
         <TouchableOpacity style={styles.logoBtn} onPress={pickLogo} disabled={uploading}>
           {uploading ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.logoBtnText}>{p.logoUrl ? t('settings.changeLogo') : t('settings.uploadLogo')}</Text>}
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.logoBox}>
+        <Text style={styles.label}>Vet signature</Text>
+        {p.signatureUrl
+          ? <Image source={{ uri: p.signatureUrl }} style={styles.sigImg} resizeMode="contain" />
+          : <View style={[styles.logoPlaceholder, styles.sigImg]}><Text style={styles.logoPh}>No signature yet</Text></View>}
+        <Text style={styles.logoNote}>
+          Your signature prints on prescriptions and case summaries. Use a clear photo of your signature on white paper, or a PNG with a see-through background. Tap Save after uploading.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity style={styles.logoBtn} onPress={pickSignature} disabled={uploading}>
+            {uploading ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.logoBtnText}>{p.signatureUrl ? 'Change signature' : 'Upload signature'}</Text>}
+          </TouchableOpacity>
+          {p.signatureUrl ? (
+            <TouchableOpacity style={styles.logoBtn} onPress={() => setP((prev) => ({ ...prev, signatureUrl: null }))}>
+              <Text style={[styles.logoBtnText, { color: '#B91C1C' }]}>Remove</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.field}><Text style={styles.label}>{t('settings.businessName')}</Text>
@@ -503,6 +541,7 @@ const styles = StyleSheet.create({
   logoNote: { fontSize: 12, color: '#6B7280', textAlign: 'center', marginTop: 8, marginBottom: 4 },
   logoBox: { alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, padding: 20, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 16 },
   logo: { width: 110, height: 110, borderRadius: 8 },
+  sigImg: { width: 240, height: 70, marginTop: 6 },
   logoPlaceholder: { width: 110, height: 110, borderRadius: 8, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' },
   logoPh: { color: '#9CA3AF', fontSize: 12 },
   logoBtn: { marginTop: 12, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: ACCENT },

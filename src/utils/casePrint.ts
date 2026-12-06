@@ -7,7 +7,7 @@
  */
 import { esc } from './print';
 
-export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null }
+export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null; signatureUrl?: string | null }
 export interface Rx {
   drug: string; formulation?: string; strength?: number; strengthUnit?: string; doseMgPerKg?: number; doseMg?: number;
   amount?: number; amountUnit?: string; weightUsedKg?: number; route?: string; frequency?: string; durationDays?: number;
@@ -111,8 +111,9 @@ function patientBlock(p: PatientLite, v: Visit) {
   </table>${p.allergies ? `<div class="alert"><b>Allergies / alerts:</b> ${esc(p.allergies)}</div>` : ''}`;
 }
 function signature(c?: Clinic | null, v?: Visit) {
+  const sig = c?.signatureUrl ? `<img src="${esc(c.signatureUrl)}" style="max-height:56px;max-width:220px;object-fit:contain;display:block;margin:0 0 2px auto"/>` : '';
   return `<div class="sign"><div class="line">${esc(c?.vetName || v?.createdByName || 'Veterinarian')}${c?.vcnNumber ? `<br/>VCN No: ${esc(c.vcnNumber)}` : ''}</div>
-    <div class="line">Signature / stamp</div></div>`;
+    <div>${sig}<div class="line">Signature / stamp</div></div></div>`;
 }
 function rxTable(list: Rx[]) {
   return `<table><tr><th>Drug</th><th>Give</th><th>How / how often</th><th>Days</th><th>Notes</th></tr>

@@ -12,7 +12,10 @@ const has = (drug: string | undefined, words: string[]) =>
   !!drug && words.some((w) => drug.toLowerCase().includes(w));
 
 const MACROCYCLIC = ['ivermectin', 'milbemycin', 'moxidectin', 'selamectin', 'doramectin'];
-const NSAIDS = ['meloxicam', 'carprofen', 'ketoprofen', 'flunixin', 'firocoxib', 'robenacoxib', 'aspirin', 'phenylbutazone', 'tolfenamic'];
+const NSAIDS = ['meloxicam', 'carprofen', 'ketoprofen', 'flunixin', 'firocoxib', 'robenacoxib', 'aspirin', 'phenylbutazone', 'tolfenamic',
+  'diclofenac', 'dolo-neurobion', 'dolo neurobion', 'ibuprofen', 'naproxen', 'piroxicam', 'indomethacin', 'aceclofenac', 'nimesulide', 'mefenamic', 'ketorolac'];
+// Human NSAIDs with a narrow safety margin in dogs and cats (stomach ulcers, kidney injury).
+const HUMAN_NSAIDS = ['diclofenac', 'dolo-neurobion', 'dolo neurobion', 'ibuprofen', 'naproxen', 'indomethacin', 'aceclofenac', 'nimesulide', 'mefenamic', 'ketorolac'];
 const STEROIDS = ['dexamethasone', 'prednisolone', 'methylprednisolone', 'triamcinolone', 'betamethasone', 'hydrocortisone'];
 // Breeds where the MDR1 (ABCB1) mutation is reported — macrocyclic lactones at
 // high doses can cause severe neurotoxicity.
@@ -37,6 +40,11 @@ export function prescriptionWarnings(lines: RxLine[], species?: string, breed?: 
     out.push('NSAID + steroid together increases the risk of stomach ulcers and kidney injury.');
   }
   if (nsaids.length > 1) out.push('More than one NSAID prescribed — combining NSAIDs is usually avoided.');
+  if (sp === 'Dog' || sp === 'Cat') {
+    const human = drugs.filter((d) => has(d, HUMAN_NSAIDS));
+    if (human.length) out.push(`${human.join(', ')}: human NSAID with a narrow safety margin in ${sp === 'Dog' ? 'dogs' : 'cats'} (stomach ulcers, kidney injury). A veterinary NSAID such as meloxicam is safer.`);
+  }
+  if (sp === 'Dog' && drugs.some((d) => has(d, ['paracetamol', 'acetaminophen']))) out.push('Paracetamol: check the dose carefully in dogs — overdose damages the liver.');
   if (sp === 'Cat') {
     if (drugs.some((d) => has(d, ['paracetamol', 'acetaminophen']))) out.push('Paracetamol is toxic to cats — do not use.');
     if (drugs.some((d) => has(d, ['permethrin']))) out.push('Permethrin is toxic to cats.');
