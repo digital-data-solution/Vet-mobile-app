@@ -103,8 +103,8 @@ export default function ReceiptSettingsScreen(_props: Props) {
       else showAlert('Not connected', r.body?.message || 'ZATCA did not accept the request.');
     } finally { setConnecting(false); }
   };
-  const retryZatca = async () => {
-    const r = await businessFetch('/api/v1/business/reports/zatca/retry', { method: 'POST' });
+  const retryZatca = async (resubmitRejected = false) => {
+    const r = await businessFetch('/api/v1/business/reports/zatca/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ resubmitRejected }) });
     if (r.ok) setZs(r.body?.data || null);
   };
 
@@ -368,7 +368,13 @@ export default function ReceiptSettingsScreen(_props: Props) {
                   </Text>
                   <Text style={styles.hintText}>Reported: {zs.counts?.reported || 0} · Waiting: {zs.counts?.pending || 0}{zs.counts?.rejected ? ` · Rejected: ${zs.counts.rejected}` : ''}</Text>
                   {zs.counts?.pending ? (
-                    <TouchableOpacity style={styles.secondaryBtn} onPress={retryZatca}><Text style={styles.secondaryBtnText}>Send waiting invoices now</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(false)}><Text style={styles.secondaryBtnText}>Send waiting invoices now</Text></TouchableOpacity>
+                  ) : null}
+                  {zs.counts?.rejected ? (
+                    <>
+                      <Text style={[styles.hintText, { color: '#DC2626' }]}>ZATCA rejected {zs.counts.rejected}. Open one to see why, correct the details above and Save, then:</Text>
+                      <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(true)}><Text style={styles.secondaryBtnText}>Re-sign and resend rejected</Text></TouchableOpacity>
+                    </>
                   ) : null}
                 </>
               ) : (
