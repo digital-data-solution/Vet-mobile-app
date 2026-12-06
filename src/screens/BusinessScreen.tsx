@@ -172,7 +172,7 @@ export default function BusinessScreen({ navigation }: Props) {
           <Text style={styles.statBig}>{money(status.today.total)}</Text>
           <Text style={styles.statSub}>{tr(status.today.count === 1 ? '{n} sale today' : '{n} sales today', { n: status.today.count })}</Text>
           <View style={styles.statRow}>
-            {status.planLabel && <Text style={[styles.statChip, styles.statPlan]}>⭐ {status.planLabel}</Text>}
+            {status.planLabel && <Text style={[styles.statChip, styles.statPlan]}>⭐ {tr(status.planLabel)}</Text>}
             <Text style={styles.statChip}>📦 {tr('{n} products', { n: `${status.productCount}${status.maxProducts ? `/${status.maxProducts}` : ''}` })}</Text>
             {status.lowStockCount > 0 && <Text style={[styles.statChip, styles.statWarn]}>⚠️ {tr('{n} low', { n: status.lowStockCount })}</Text>}
           </View>

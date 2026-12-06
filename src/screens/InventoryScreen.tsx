@@ -131,7 +131,7 @@ export default function InventoryScreen({ navigation }: Props) {
         </View>
         <View style={styles.qtyWrap}>
           <Text style={[styles.qty, low && styles.qtyLow]}>{item.quantity}</Text>
-          <Text style={styles.qtyUnit}>{item.unit || 'in stock'}</Text>
+          <Text style={styles.qtyUnit}>{item.unit || tr('in stock')}</Text>
         </View>
       </Pressable>
     );
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', gap: 6, marginTop: 5 },
   skuTag: { fontSize: 10.5, fontWeight: '800', color: '#4338CA', backgroundColor: '#EEF2FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, overflow: 'hidden' },
   batchTag: { fontSize: 10.5, fontWeight: '800', color: '#92400E', backgroundColor: '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, overflow: 'hidden' },
-  qtyWrap: { alignItems: 'flex-end' },
+  qtyWrap: { alignItems: 'flex-end', marginHorizontal: 10 },
   qty: { fontSize: 22, fontWeight: '900', color: '#059669' },
   qtyLow: { color: '#DC2626' },
   qtyUnit: { fontSize: 11, color: '#9CA3AF' },

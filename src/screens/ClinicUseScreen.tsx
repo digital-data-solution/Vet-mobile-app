@@ -90,7 +90,7 @@ export default function ClinicUseScreen({ route }: any) {
 
       <Text style={styles.label}>{tr("For which patient?")}</Text>
       <TouchableOpacity style={styles.patientBtn} onPress={() => setPickOpen(true)}>
-        <Text style={styles.patientText}>{patient ? `🐾 ${patient.name}${patient.species ? ` (${patient.species})` : ''}${patient.client?.name ? ` · ${patient.client.name}` : ''}` : '🏥 General clinic / ward use — tap to pick a patient'}</Text>
+        <Text style={styles.patientText}>{patient ? `🐾 ${patient.name}${patient.species ? ` (${patient.species})` : ''}${patient.client?.name ? ` · ${patient.client.name}` : ''}` : tr('🏥 General clinic / ward use — tap to pick a patient')}</Text>
       </TouchableOpacity>
 
       <Text style={styles.label}>{tr("Items used")}</Text>

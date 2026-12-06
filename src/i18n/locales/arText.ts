@@ -102,6 +102,17 @@ const AR_TEXT: Record<string, string> = {
   'Could not load the report.': 'تعذّر تحميل التقرير.',
 
   // Record a sale
+  '{n} left': 'متبقٍ {n}',
+  'Only {n} of {name} left.': 'متبقٍ {n} فقط من {name}.',
+  'Only {n} left.': 'متبقٍ {n} فقط.',
+  '{name} has no stock left.': 'لم يتبقَّ مخزون من {name}.',
+  'in stock': 'في المخزون',
+  '🏥 General clinic / ward use — tap to pick a patient': '🏥 استخدام عام للعيادة / الجناح — اضغط لاختيار مريض',
+  'Free': 'مجاني',
+  'Starter': 'المبتدئ',
+  'Clinic': 'العيادة',
+  'Hospital': 'المستشفى',
+  'Enterprise': 'المؤسسات',
   'Search products…': 'ابحث عن المنتجات…',
   'Scan to add to sale': 'امسح لإضافته إلى البيع',
   'No products. Add stock in Inventory first.': 'لا توجد منتجات. أضف المخزون أولًا.',

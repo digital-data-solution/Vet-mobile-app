@@ -59,7 +59,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     setCart((c) => {
       const existing = c[p._id];
       const nextQty = (existing?.quantity || 0) + 1;
-      if (nextQty > p.quantity) { showAlert(tr("Out of stock"), `Only ${p.quantity} of ${p.name} left.`); return c; }
+      if (nextQty > p.quantity) { showAlert(tr("Out of stock"), tr('Only {n} of {name} left.', { n: p.quantity, name: p.name })); return c; }
       return { ...c, [p._id]: { product: p, quantity: nextQty } };
     });
   };
@@ -67,7 +67,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     setCart((c) => {
       if (qty <= 0) { const { [id]: _, ...rest } = c; return rest; }
       const line = c[id]; if (!line) return c;
-      if (qty > line.product.quantity) { showAlert(tr("Out of stock"), `Only ${line.product.quantity} left.`); return c; }
+      if (qty > line.product.quantity) { showAlert(tr("Out of stock"), tr('Only {n} left.', { n: line.product.quantity })); return c; }
       return { ...c, [id]: { ...line, quantity: qty } };
     });
   };
@@ -76,7 +76,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     setScanOpen(false);
     const p = products.find((x) => x.barcode && x.barcode === code);
     if (!p) return showAlert(tr("Not found"), `No product has barcode ${code}. Add it in Inventory first.`);
-    if (p.quantity <= 0) return showAlert(tr("Out of stock"), `${p.name} has no stock left.`);
+    if (p.quantity <= 0) return showAlert(tr("Out of stock"), tr('{name} has no stock left.', { name: p.name }));
     add(p);
   };
 
@@ -118,7 +118,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
       <Pressable style={[styles.pRow, out && { opacity: 0.4 }]} onPress={() => !out && add(item)} disabled={out}>
         <View style={{ flex: 1 }}>
           <Text style={styles.pName}>{item.name}</Text>
-          <Text style={styles.pMeta}>{money(item.sellPrice)} · {item.quantity} left</Text>
+          <Text style={styles.pMeta}>{money(item.sellPrice)} · {tr('{n} left', { n: item.quantity })}</Text>
         </View>
         {inCart > 0 ? <View style={styles.inCart}><Text style={styles.inCartText}>{inCart}</Text></View> : <Text style={styles.addPlus}>＋</Text>}
       </Pressable>
@@ -127,7 +127,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.repHint}>Selling as {rep ? rep.name : 'Owner'}</Text>
+      <Text style={styles.repHint}>{tr('Selling as')} {rep ? rep.name : tr('Owner')}</Text>
       <View style={styles.searchRow}>
         <TextInput style={[styles.search, { flex: 1, marginBottom: 0 }]} value={q} onChangeText={setQ} placeholder={tr("Search products…")} placeholderTextColor="#9CA3AF" />
         <TouchableOpacity style={styles.scanBtn} onPress={() => setScanOpen(true)}><Text style={styles.scanBtnText}>📷</Text></TouchableOpacity>
