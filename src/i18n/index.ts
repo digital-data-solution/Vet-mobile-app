@@ -54,6 +54,13 @@ function deviceLanguage(): string {
 
 function applyDirection(lng: string) {
   const shouldRTL = RTL_LANGS.has(lng);
+  // Web (the browser version clinics use): flip the whole page right-to-left.
+  try {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dir = shouldRTL ? 'rtl' : 'ltr';
+      document.documentElement.lang = lng;
+    }
+  } catch { /* not a browser */ }
   try {
     I18nManager.allowRTL(true);
     if (I18nManager.isRTL !== shouldRTL) I18nManager.forceRTL(shouldRTL);

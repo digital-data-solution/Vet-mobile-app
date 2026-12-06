@@ -4,6 +4,7 @@
  * customer, then record. Stock decrements server-side and the sale is stamped
  * with whoever is the active rep (businessSession).
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -22,6 +23,7 @@ interface Props { navigation: any; }
 const METHODS = ['cash', 'transfer', 'card', 'wallet', 'credit'] as const;
 
 export default function RecordSaleScreen({ navigation }: Props) {
+  const tr = useTr();
   const [loading, setLoading]   = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
   const [q, setQ]               = useState('');
@@ -57,7 +59,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     setCart((c) => {
       const existing = c[p._id];
       const nextQty = (existing?.quantity || 0) + 1;
-      if (nextQty > p.quantity) { showAlert('Out of stock', `Only ${p.quantity} of ${p.name} left.`); return c; }
+      if (nextQty > p.quantity) { showAlert(tr("Out of stock"), `Only ${p.quantity} of ${p.name} left.`); return c; }
       return { ...c, [p._id]: { product: p, quantity: nextQty } };
     });
   };
@@ -65,7 +67,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     setCart((c) => {
       if (qty <= 0) { const { [id]: _, ...rest } = c; return rest; }
       const line = c[id]; if (!line) return c;
-      if (qty > line.product.quantity) { showAlert('Out of stock', `Only ${line.product.quantity} left.`); return c; }
+      if (qty > line.product.quantity) { showAlert(tr("Out of stock"), `Only ${line.product.quantity} left.`); return c; }
       return { ...c, [id]: { ...line, quantity: qty } };
     });
   };
@@ -73,8 +75,8 @@ export default function RecordSaleScreen({ navigation }: Props) {
   const onScan = (code: string) => {
     setScanOpen(false);
     const p = products.find((x) => x.barcode && x.barcode === code);
-    if (!p) return showAlert('Not found', `No product has barcode ${code}. Add it in Inventory first.`);
-    if (p.quantity <= 0) return showAlert('Out of stock', `${p.name} has no stock left.`);
+    if (!p) return showAlert(tr("Not found"), `No product has barcode ${code}. Add it in Inventory first.`);
+    if (p.quantity <= 0) return showAlert(tr("Out of stock"), `${p.name} has no stock left.`);
     add(p);
   };
 
@@ -99,9 +101,9 @@ export default function RecordSaleScreen({ navigation }: Props) {
         load();
         // Go straight to the receipt (print / share / WhatsApp) — no pop-up to dismiss.
         if (saleId) navigation.navigate('Receipt', { saleId });
-        else showAlert('Sale recorded', `${money(total)} — stock updated.`);
+        else showAlert(tr("Sale recorded"), `${money(total)} — stock updated.`);
       } else {
-        showAlert('Error', res.body?.message || 'Could not record sale.');
+        showAlert(tr("Error"), res.body?.message || 'Could not record sale.');
       }
     } finally { setSaving(false); }
   };
@@ -127,7 +129,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
     <View style={styles.container}>
       <Text style={styles.repHint}>Selling as {rep ? rep.name : 'Owner'}</Text>
       <View style={styles.searchRow}>
-        <TextInput style={[styles.search, { flex: 1, marginBottom: 0 }]} value={q} onChangeText={setQ} placeholder="Search products…" placeholderTextColor="#9CA3AF" />
+        <TextInput style={[styles.search, { flex: 1, marginBottom: 0 }]} value={q} onChangeText={setQ} placeholder={tr("Search products…")} placeholderTextColor="#9CA3AF" />
         <TouchableOpacity style={styles.scanBtn} onPress={() => setScanOpen(true)}><Text style={styles.scanBtnText}>📷</Text></TouchableOpacity>
       </View>
 
@@ -136,7 +138,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
         keyExtractor={(i) => i._id}
         renderItem={renderProduct}
         contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
-        ListEmptyComponent={<Text style={styles.empty}>No products. Add stock in Inventory first.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("No products. Add stock in Inventory first.")}</Text>}
       />
 
       {cartCount > 0 && (
@@ -145,14 +147,14 @@ export default function RecordSaleScreen({ navigation }: Props) {
             <Text style={styles.cartCount}>{cartCount} item{cartCount === 1 ? '' : 's'}</Text>
             <Text style={styles.cartTotal}>{money(subtotal)}</Text>
           </View>
-          <TouchableOpacity style={styles.checkoutBtn} onPress={() => setCheckout(true)}><Text style={styles.checkoutText}>Review & Pay →</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.checkoutBtn} onPress={() => setCheckout(true)}><Text style={styles.checkoutText}>{tr("Review & Pay →")}</Text></TouchableOpacity>
         </View>
       )}
 
       <Modal visible={checkout} transparent animationType="slide" onRequestClose={() => setCheckout(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Complete Sale</Text>
+            <Text style={styles.modalTitle}>{tr("Complete Sale")}</Text>
             <FlatList
               data={lines}
               keyExtractor={(l) => l.product._id}
@@ -176,7 +178,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
               <TextInput style={styles.input} value={discount} onChangeText={setDiscount} keyboardType="numeric" placeholder="0" placeholderTextColor="#9CA3AF" />
             </View>
 
-            <Text style={styles.fieldLabel}>Payment method</Text>
+            <Text style={styles.fieldLabel}>{tr("Payment method")}</Text>
             <View style={styles.methods}>
               {METHODS.map((m) => (
                 <TouchableOpacity key={m} style={[styles.methodChip, method === m && styles.methodOn]} onPress={() => setMethod(m)}>
@@ -186,25 +188,25 @@ export default function RecordSaleScreen({ navigation }: Props) {
             </View>
 
             <View style={styles.two}>
-              <View style={[styles.field, { flex: 1 }]}><Text style={styles.fieldLabel}>Customer (optional)</Text>
-                <TextInput style={styles.input} value={custName} onChangeText={setCustName} placeholder="Name" placeholderTextColor="#9CA3AF" />
+              <View style={[styles.field, { flex: 1 }]}><Text style={styles.fieldLabel}>{tr("Customer (optional)")}</Text>
+                <TextInput style={styles.input} value={custName} onChangeText={setCustName} placeholder={tr("Name")} placeholderTextColor="#9CA3AF" />
               </View>
-              <View style={[styles.field, { flex: 1 }]}><Text style={styles.fieldLabel}>Phone</Text>
-                <TextInput style={styles.input} value={custPhone} onChangeText={setCustPhone} keyboardType="phone-pad" placeholder="Phone number" placeholderTextColor="#9CA3AF" />
+              <View style={[styles.field, { flex: 1 }]}><Text style={styles.fieldLabel}>{tr("Phone")}</Text>
+                <TextInput style={styles.input} value={custPhone} onChangeText={setCustPhone} keyboardType="phone-pad" placeholder={tr("Phone number")} placeholderTextColor="#9CA3AF" />
               </View>
             </View>
 
-            <View style={styles.totalRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.totalVal}>{money(total)}</Text></View>
+            <View style={styles.totalRow}><Text style={styles.totalLabel}>{tr("Total")}</Text><Text style={styles.totalVal}>{money(total)}</Text></View>
 
             <TouchableOpacity style={styles.payBtn} onPress={record} disabled={saving}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>Record Sale</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>{tr("Record Sale")}</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} onPress={() => setCheckout(false)}><Text style={styles.cancelText}>Back</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancel} onPress={() => setCheckout(false)}><Text style={styles.cancelText}>{tr("Back")}</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      <BarcodeScanner visible={scanOpen} title="Scan to add to sale" onClose={() => setScanOpen(false)} onScanned={onScan} />
+      <BarcodeScanner visible={scanOpen} title={tr("Scan to add to sale")} onClose={() => setScanOpen(false)} onScanned={onScan} />
     </View>
   );
 }

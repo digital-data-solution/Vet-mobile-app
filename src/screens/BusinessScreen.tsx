@@ -6,6 +6,8 @@
  * Reports, Staff and the Audit Log. Reps sign themselves in here by PIN so
  * their name is stamped on everything they do.
  */
+import { useTr } from '../i18n/tr';
+import LanguagePicker from '../components/LanguagePicker';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -31,6 +33,7 @@ interface Staff { _id: string; name: string; role: string; }
 interface Props { navigation: any; }
 
 export default function BusinessScreen({ navigation }: Props) {
+  const tr = useTr();
   const [loading, setLoading] = useState(true);
   const [status, setStatus]   = useState<Status | null>(null);
   const [rep, setRep]         = useState<ActiveRep | null>(null);
@@ -58,7 +61,7 @@ export default function BusinessScreen({ navigation }: Props) {
       if (res.ok && res.body?.data) setStatus(res.body.data);
       else if (res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
     } catch {
-      showAlert('Error', 'Could not load your business dashboard.');
+      showAlert(tr("Error"), tr("Could not load your business dashboard."));
     } finally {
       setLoading(false);
     }
@@ -85,7 +88,7 @@ export default function BusinessScreen({ navigation }: Props) {
         setRep(res.body.data);
         setSwitchOpen(false); setSelStaff(null); setPin('');
       } else {
-        showAlert('Incorrect PIN', res.body?.message || 'Please try again.');
+        showAlert(tr("Incorrect PIN"), res.body?.message || 'Please try again.');
       }
     } finally {
       setVerifying(false);
@@ -95,9 +98,9 @@ export default function BusinessScreen({ navigation }: Props) {
   const signOutRep = async () => { await setActiveRep(null); setRep(null); };
 
   const staffLogout = () => {
-    showAlert('Log out?', 'You will need your username and password to sign back in.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: async () => {
+    showAlert(tr("Log out?"), tr("You will need your username and password to sign back in."), [
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Log out"), style: 'destructive', onPress: async () => {
         await clearOfflineCacheForCurrentActor();
         await clearStaffSession();
       } },
@@ -130,18 +133,19 @@ export default function BusinessScreen({ navigation }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {isTrial ? (
         <View style={styles.trialBar}>
-          <Text style={styles.trialTitle}>🎁 Free trial · {trialDays} day{trialDays === 1 ? '' : 's'} left</Text>
-          <Text style={styles.trialText}>Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.</Text>
+          <Text style={styles.trialTitle}>{tr(trialDays === 1 ? '🎁 Free trial · {n} day left' : '🎁 Free trial · {n} days left', { n: trialDays })}</Text>
+          <Text style={styles.trialText}>{tr("Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.")}</Text>
           <Pressable onPress={() => clearStaffSession()} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-            <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>Exit trial</Text>
+            <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Exit trial")}</Text>
           </Pressable>
         </View>
       ) : null}
       {businessOnly ? (
         <Pressable onPress={() => signOut()} style={{ alignSelf: 'flex-end', marginBottom: 8 }}>
-          <Text style={{ color: '#6B7280', fontWeight: '700' }}>Sign out</Text>
+          <Text style={{ color: '#6B7280', fontWeight: '700' }}>{tr("Sign out")}</Text>
         </Pressable>
       ) : null}
+      <View style={styles.langCard}><LanguagePicker /></View>
       {/* Signed-in bar: staff mode (own device) vs owner mode (shared device + PIN switch) */}
       {isStaff ? (
         <View style={styles.repBar}>
@@ -149,16 +153,16 @@ export default function BusinessScreen({ navigation }: Props) {
             <Text style={styles.repLabel}>Signed in as{staffAuth?.businessName ? ` · ${staffAuth.businessName}` : ''}</Text>
             <Text style={styles.repName}>👤 {staffAuth?.name}{staffAuth?.role ? ` · ${staffAuth.role}` : ''}</Text>
           </View>
-          <TouchableOpacity style={styles.repBtnGhost} onPress={staffLogout}><Text style={styles.repBtnGhostText}>Log out</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.repBtnGhost} onPress={staffLogout}><Text style={styles.repBtnGhostText}>{tr("Log out")}</Text></TouchableOpacity>
         </View>
       ) : (
         <View style={styles.repBar}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.repLabel}>Selling as</Text>
-            <Text style={styles.repName}>{rep ? `👤 ${rep.name}` : '👑 Owner'}</Text>
+            <Text style={styles.repLabel}>{tr("Selling as")}</Text>
+            <Text style={styles.repName}>{rep ? `👤 ${rep.name}` : tr('👑 Owner')}</Text>
           </View>
-          <TouchableOpacity style={styles.repBtn} onPress={openSwitch}><Text style={styles.repBtnText}>Switch</Text></TouchableOpacity>
-          {rep && <TouchableOpacity style={styles.repBtnGhost} onPress={signOutRep}><Text style={styles.repBtnGhostText}>Owner</Text></TouchableOpacity>}
+          <TouchableOpacity style={styles.repBtn} onPress={openSwitch}><Text style={styles.repBtnText}>{tr("Switch")}</Text></TouchableOpacity>
+          {rep && <TouchableOpacity style={styles.repBtnGhost} onPress={signOutRep}><Text style={styles.repBtnGhostText}>{tr("Owner")}</Text></TouchableOpacity>}
         </View>
       )}
 
@@ -166,11 +170,11 @@ export default function BusinessScreen({ navigation }: Props) {
       {status && (
         <View style={styles.statCard}>
           <Text style={styles.statBig}>{money(status.today.total)}</Text>
-          <Text style={styles.statSub}>{status.today.count} sale{status.today.count === 1 ? '' : 's'} today</Text>
+          <Text style={styles.statSub}>{tr(status.today.count === 1 ? '{n} sale today' : '{n} sales today', { n: status.today.count })}</Text>
           <View style={styles.statRow}>
             {status.planLabel && <Text style={[styles.statChip, styles.statPlan]}>⭐ {status.planLabel}</Text>}
-            <Text style={styles.statChip}>📦 {status.productCount}{status.maxProducts ? `/${status.maxProducts}` : ''} products</Text>
-            {status.lowStockCount > 0 && <Text style={[styles.statChip, styles.statWarn]}>⚠️ {status.lowStockCount} low</Text>}
+            <Text style={styles.statChip}>📦 {tr('{n} products', { n: `${status.productCount}${status.maxProducts ? `/${status.maxProducts}` : ''}` })}</Text>
+            {status.lowStockCount > 0 && <Text style={[styles.statChip, styles.statWarn]}>⚠️ {tr('{n} low', { n: status.lowStockCount })}</Text>}
           </View>
         </View>
       )}
@@ -183,34 +187,34 @@ export default function BusinessScreen({ navigation }: Props) {
         </Pressable>
       )}
 
-      {can('sell')            && <Tile icon="🧾" title="Record a Sale" desc="Ring up items — stock updates instantly" onPress={() => navigation.navigate('RecordSale')} />}
-      {can('manageInventory') && <Tile icon="📦" title="Inventory" desc="Products, stock levels, restock" badge={status?.lowStockCount || 0} onPress={() => navigation.navigate('Inventory')} />}
-      {can('sell')            && <Tile icon="🩺" title="Use in clinic" desc="Drugs, IV fluids, cotton wool… taken from the store for treatment" onPress={() => navigation.navigate('ClinicUse')} />}
-      {can('viewReports')     && <Tile icon="🏪" title="Store report" desc="What came in, sold, used in clinic, damaged or missing" onPress={() => navigation.navigate('StoreReport')} />}
-      {can('viewReports')     && <Tile icon="📊" title="Sales & Reports" desc="Revenue, profit, per-rep breakdown" onPress={() => navigation.navigate('SalesReport')} />}
-      {can('viewReports')     && <Tile icon="📅" title="Day Close & Reports" desc="Balance the till, close each day, monthly CSV" onPress={() => navigation.navigate('DayReport')} />}
-      {can('manageStaff')     && <Tile icon="👥" title="Sales Reps" desc="Add staff, set logins & permissions" onPress={() => navigation.navigate('Staff')} />}
-      {!isStaff && <Tile icon="⚙️" title="Settings" desc="Tax, logo, currency, language, PIN & more" onPress={() => navigation.navigate('ReceiptSettings')} />}
-      {(!isStaff || perms?.reception || perms?.clinical || perms?.lab) && <Tile icon="🏥" title="Practice Records" desc="Clients, patients, treatments, lab results" onPress={() => navigation.navigate('PracticeRecords')} />}
-      {(!isStaff || perms?.adjustStock || perms?.manageInventory) && <Tile icon="🔎" title="Audit Log" desc="Every stock move, who did it, when" onPress={() => navigation.navigate('AuditLog')} />}
-      {can('viewReports') && <Tile icon="🔒" title="Controlled-Drug Register" desc="Ketamine, diazepam, tramadol… running balance & who" onPress={() => navigation.navigate('ControlledRegister')} />}
-      {!isStaff && <Tile icon="⭐" title="Upgrade / Renew" desc={status?.addonActive ? `${status.daysRemaining} days left` : 'Unlock unlimited + reps'} onPress={() => navigation.navigate('BusinessUpgrade')} />}
+      {can('sell')            && <Tile icon="🧾" title={tr("Record a Sale")} desc={tr("Ring up items — stock updates instantly")} onPress={() => navigation.navigate('RecordSale')} />}
+      {can('manageInventory') && <Tile icon="📦" title={tr("Inventory")} desc={tr("Products, stock levels, restock")} badge={status?.lowStockCount || 0} onPress={() => navigation.navigate('Inventory')} />}
+      {can('sell')            && <Tile icon="🩺" title={tr("Use in clinic")} desc={tr("Drugs, IV fluids, cotton wool… taken from the store for treatment")} onPress={() => navigation.navigate('ClinicUse')} />}
+      {can('viewReports')     && <Tile icon="🏪" title={tr("Store report")} desc={tr("What came in, sold, used in clinic, damaged or missing")} onPress={() => navigation.navigate('StoreReport')} />}
+      {can('viewReports')     && <Tile icon="📊" title={tr("Sales & Reports")} desc={tr("Revenue, profit, per-rep breakdown")} onPress={() => navigation.navigate('SalesReport')} />}
+      {can('viewReports')     && <Tile icon="📅" title={tr("Day Close & Reports")} desc={tr("Balance the till, close each day, monthly CSV")} onPress={() => navigation.navigate('DayReport')} />}
+      {can('manageStaff')     && <Tile icon="👥" title={tr("Sales Reps")} desc={tr("Add staff, set logins & permissions")} onPress={() => navigation.navigate('Staff')} />}
+      {!isStaff && <Tile icon="⚙️" title={tr("Settings")} desc={tr("Tax, logo, currency, language, PIN & more")} onPress={() => navigation.navigate('ReceiptSettings')} />}
+      {(!isStaff || perms?.reception || perms?.clinical || perms?.lab) && <Tile icon="🏥" title={tr("Practice Records")} desc={tr("Clients, patients, treatments, lab results")} onPress={() => navigation.navigate('PracticeRecords')} />}
+      {(!isStaff || perms?.adjustStock || perms?.manageInventory) && <Tile icon="🔎" title={tr("Audit Log")} desc={tr("Every stock move, who did it, when")} onPress={() => navigation.navigate('AuditLog')} />}
+      {can('viewReports') && <Tile icon="🔒" title={tr("Controlled-Drug Register")} desc={tr("Ketamine, diazepam, tramadol… running balance & who")} onPress={() => navigation.navigate('ControlledRegister')} />}
+      {!isStaff && <Tile icon="⭐" title={tr("Upgrade / Renew")} desc={status?.addonActive ? tr('{n} days left', { n: status.daysRemaining }) : tr('Unlock unlimited + reps')} onPress={() => navigation.navigate('BusinessUpgrade')} />}
 
       {/* Rep switch modal */}
       <Modal visible={switchOpen} transparent animationType="slide" onRequestClose={() => setSwitchOpen(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{selStaff ? `Enter PIN for ${selStaff.name}` : 'Who is selling?'}</Text>
+            <Text style={styles.modalTitle}>{selStaff ? tr('Enter PIN for {name}', { name: selStaff.name }) : tr('Who is selling?')}</Text>
             {!selStaff ? (
               <>
-                {staff.length === 0 && <Text style={styles.modalHint}>No reps yet. Add them under Sales Reps.</Text>}
+                {staff.length === 0 && <Text style={styles.modalHint}>{tr("No reps yet. Add them under Sales Reps.")}</Text>}
                 {staff.map((s) => (
                   <TouchableOpacity key={s._id} style={styles.staffRow} onPress={() => setSelStaff(s)}>
                     <Text style={styles.staffName}>👤 {s.name}</Text>
                     <Text style={styles.staffRole}>{s.role}</Text>
                   </TouchableOpacity>
                 ))}
-                <TouchableOpacity style={styles.modalCancel} onPress={() => setSwitchOpen(false)}><Text style={styles.modalCancelText}>Close</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.modalCancel} onPress={() => setSwitchOpen(false)}><Text style={styles.modalCancelText}>{tr("Close")}</Text></TouchableOpacity>
               </>
             ) : (
               <>
@@ -219,9 +223,9 @@ export default function BusinessScreen({ navigation }: Props) {
                   keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••" placeholderTextColor="#9CA3AF" autoFocus
                 />
                 <TouchableOpacity style={styles.modalBtn} onPress={verifyPin} disabled={verifying}>
-                  {verifying ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalBtnText}>Sign In</Text>}
+                  {verifying ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalBtnText}>{tr("Sign In")}</Text>}
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.modalCancel} onPress={() => { setSelStaff(null); setPin(''); }}><Text style={styles.modalCancelText}>Back</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.modalCancel} onPress={() => { setSelStaff(null); setPin(''); }}><Text style={styles.modalCancelText}>{tr("Back")}</Text></TouchableOpacity>
               </>
             )}
           </View>
@@ -232,6 +236,7 @@ export default function BusinessScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  langCard: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E5E7EB' },
   trialBar: { backgroundColor: '#ECFDF5', borderColor: '#10B981', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   trialTitle: { fontWeight: '800', color: '#065F46', fontSize: 15 },
   trialText: { color: '#065F46', fontSize: 12, marginTop: 4 },

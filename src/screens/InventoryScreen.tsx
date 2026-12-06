@@ -2,6 +2,7 @@
  * InventoryScreen.tsx — product list with live stock counts, search, low-stock
  * filter, and an add-product modal. Tap a product to manage its stock & history.
  */
+import { useTr } from '../i18n/tr';
 import { money, drugRegLabel } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -39,6 +40,7 @@ function validExpiry(s: string) {
 }
 
 export default function InventoryScreen({ navigation }: Props) {
+  const tr = useTr();
   const [loading, setLoading]   = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
   const [q, setQ]               = useState('');
@@ -61,7 +63,7 @@ export default function InventoryScreen({ navigation }: Props) {
       const res = await businessFetch(`/api/v1/business/products?${params.toString()}`, { method: 'GET' });
       if (res.ok && res.body?.data) setProducts(res.body.data);
     } catch {
-      showAlert('Error', 'Could not load inventory.');
+      showAlert(tr("Error"), tr("Could not load inventory."));
     } finally {
       setLoading(false);
     }
@@ -70,9 +72,9 @@ export default function InventoryScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const addProduct = async () => {
-    if (!form.name.trim()) return showAlert('Name required', 'Enter a product name.');
-    if (!form.sellPrice || isNaN(Number(form.sellPrice))) return showAlert('Price required', 'Enter a valid selling price.');
-    if (form.trackBatches && !validExpiry(form.expiryDate)) return showAlert('Expiry date', 'Enter the expiry as YYYY-MM-DD, or leave it blank.');
+    if (!form.name.trim()) return showAlert(tr("Name required"), tr("Enter a product name."));
+    if (!form.sellPrice || isNaN(Number(form.sellPrice))) return showAlert(tr("Price required"), tr("Enter a valid selling price."));
+    if (form.trackBatches && !validExpiry(form.expiryDate)) return showAlert(tr("Expiry date"), tr("Enter the expiry as YYYY-MM-DD, or leave it blank."));
     setSaving(true);
     try {
       const res = await businessFetch('/api/v1/business/products', {
@@ -103,12 +105,12 @@ export default function InventoryScreen({ navigation }: Props) {
         load();
       } else if (res.status === 402) {
         setAddOpen(false);
-        showAlert('Free limit reached', res.body?.message || 'Upgrade to add more products.', [
+        showAlert(tr("Free limit reached"), res.body?.message || 'Upgrade to add more products.', [
           { text: 'Not now', style: 'cancel' },
           { text: 'Upgrade', onPress: () => navigation.navigate('BusinessUpgrade') },
         ]);
       } else {
-        showAlert('Error', res.body?.message || 'Could not add product.');
+        showAlert(tr("Error"), res.body?.message || 'Could not add product.');
       }
     } finally {
       setSaving(false);
@@ -124,7 +126,7 @@ export default function InventoryScreen({ navigation }: Props) {
           <Text style={styles.meta}>{money(item.sellPrice)}{item.category ? ` · ${item.category}` : ''}</Text>
           <View style={styles.tagRow}>
             {item.sku ? <Text style={styles.skuTag}>{item.sku}</Text> : null}
-            {item.trackBatches ? <Text style={styles.batchTag}>📅 batches</Text> : null}
+            {item.trackBatches ? <Text style={styles.batchTag}>{tr("📅 batches")}</Text> : null}
           </View>
         </View>
         <View style={styles.qtyWrap}>
@@ -139,11 +141,11 @@ export default function InventoryScreen({ navigation }: Props) {
     <View style={styles.container}>
       <View style={styles.searchBar}>
         <TextInput
-          style={styles.search} value={q} onChangeText={setQ} placeholder="Search products…"
+          style={styles.search} value={q} onChangeText={setQ} placeholder={tr("Search products…")}
           placeholderTextColor="#9CA3AF" returnKeyType="search" onSubmitEditing={load}
         />
         <TouchableOpacity style={[styles.filterChip, lowOnly && styles.filterChipOn]} onPress={() => setLowOnly((v) => !v)}>
-          <Text style={[styles.filterText, lowOnly && styles.filterTextOn]}>⚠️ Low</Text>
+          <Text style={[styles.filterText, lowOnly && styles.filterTextOn]}>{tr("⚠️ Low")}</Text>
         </TouchableOpacity>
       </View>
 
@@ -155,7 +157,7 @@ export default function InventoryScreen({ navigation }: Props) {
           keyExtractor={(i) => i._id}
           renderItem={renderItem}
           contentContainerStyle={{ padding: 16, paddingBottom: 90 }}
-          ListEmptyComponent={<Text style={styles.empty}>No products yet. Tap ＋ to add your first item.</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{tr("No products yet. Tap ＋ to add your first item.")}</Text>}
         />
       )}
 
@@ -164,16 +166,16 @@ export default function InventoryScreen({ navigation }: Props) {
       <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
         <View style={styles.modalWrap}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Add Product</Text>
+            <Text style={styles.modalTitle}>{tr("Add Product")}</Text>
             <ScrollView style={{ maxHeight: 460 }} keyboardShouldPersistTaps="handled">
-            <Field label="Name *" value={form.name} onChangeText={(t: string) => setForm({ ...form, name: t })} />
+            <Field label={tr("Name *")} value={form.name} onChangeText={(t: string) => setForm({ ...form, name: t })} />
             <View style={styles.two}>
-              <Field label="Sell price *" value={form.sellPrice} onChangeText={(t: string) => setForm({ ...form, sellPrice: t })} keyboardType="numeric" half />
-              <Field label="Cost price" value={form.costPrice} onChangeText={(t: string) => setForm({ ...form, costPrice: t })} keyboardType="numeric" half />
+              <Field label={tr("Sell price *")} value={form.sellPrice} onChangeText={(t: string) => setForm({ ...form, sellPrice: t })} keyboardType="numeric" half />
+              <Field label={tr("Cost price")} value={form.costPrice} onChangeText={(t: string) => setForm({ ...form, costPrice: t })} keyboardType="numeric" half />
             </View>
 
             {/* SKU with one-tap auto-generate */}
-            <Text style={styles.fieldLabel}>SKU (stock code)</Text>
+            <Text style={styles.fieldLabel}>{tr("SKU (stock code)")}</Text>
             <View style={styles.inlineRow}>
               <TextInput
                 style={[styles.input, { flex: 1 }]} value={form.sku} placeholder="e.g. FOOD-ROYA-8F2"
@@ -181,43 +183,43 @@ export default function InventoryScreen({ navigation }: Props) {
                 onChangeText={(t: string) => setForm({ ...form, sku: t })}
               />
               <TouchableOpacity style={styles.miniBtn} onPress={() => setForm({ ...form, sku: suggestSku(form.name, form.category) })}>
-                <Text style={styles.miniBtnText}>Auto</Text>
+                <Text style={styles.miniBtnText}>{tr("Auto")}</Text>
               </TouchableOpacity>
             </View>
 
             {/* Barcode with camera scan */}
-            <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Barcode</Text>
+            <Text style={[styles.fieldLabel, { marginTop: 12 }]}>{tr("Barcode")}</Text>
             <View style={styles.inlineRow}>
               <TextInput
-                style={[styles.input, { flex: 1 }]} value={form.barcode} placeholder="Scan or type"
+                style={[styles.input, { flex: 1 }]} value={form.barcode} placeholder={tr("Scan or type")}
                 placeholderTextColor="#9CA3AF" keyboardType="numeric"
                 onChangeText={(t: string) => setForm({ ...form, barcode: t })}
               />
               <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#059669' }]} onPress={() => setScanOpen(true)}>
-                <Text style={styles.miniBtnText}>📷 Scan</Text>
+                <Text style={styles.miniBtnText}>{tr("📷 Scan")}</Text>
               </TouchableOpacity>
             </View>
 
             <View style={[styles.two, { marginTop: 12 }]}>
-              <Field label="Opening stock" value={form.quantity} onChangeText={(t: string) => setForm({ ...form, quantity: t })} keyboardType="numeric" half />
-              <Field label="Unit (bag, tin…)" value={form.unit} onChangeText={(t: string) => setForm({ ...form, unit: t })} half />
+              <Field label={tr("Opening stock")} value={form.quantity} onChangeText={(t: string) => setForm({ ...form, quantity: t })} keyboardType="numeric" half />
+              <Field label={tr("Unit (bag, tin…)")} value={form.unit} onChangeText={(t: string) => setForm({ ...form, unit: t })} half />
             </View>
             <View style={styles.two}>
-              <Field label="Category" value={form.category} onChangeText={(t: string) => setForm({ ...form, category: t })} half />
-              <Field label="Low-stock at" value={form.lowStockThreshold} onChangeText={(t: string) => setForm({ ...form, lowStockThreshold: t })} keyboardType="numeric" half />
+              <Field label={tr("Category")} value={form.category} onChangeText={(t: string) => setForm({ ...form, category: t })} half />
+              <Field label={tr("Low-stock at")} value={form.lowStockThreshold} onChangeText={(t: string) => setForm({ ...form, lowStockThreshold: t })} keyboardType="numeric" half />
             </View>
 
             <View style={styles.two}>
               <Field label={`${drugRegLabel()} reg. no. (drugs)`} value={form.nafdacNo} onChangeText={(t: string) => setForm({ ...form, nafdacNo: t })} half />
-              <Field label="Supplier" value={form.supplier} onChangeText={(t: string) => setForm({ ...form, supplier: t })} half />
+              <Field label={tr("Supplier")} value={form.supplier} onChangeText={(t: string) => setForm({ ...form, supplier: t })} half />
             </View>
             <TouchableOpacity style={styles.toggleRow} onPress={() => setForm({ ...form, isControlled: !form.isControlled })}>
               <View style={[styles.checkbox, form.isControlled && styles.checkboxOn]}>
                 {form.isControlled ? <Text style={styles.checkTick}>✓</Text> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>🔒 Controlled drug</Text>
-                <Text style={styles.toggleHint}>Ketamine, diazepam, tramadol, pentobarbital… Every movement goes into the controlled-drug register.</Text>
+                <Text style={styles.toggleTitle}>{tr("🔒 Controlled drug")}</Text>
+                <Text style={styles.toggleHint}>{tr("Ketamine, diazepam, tramadol, pentobarbital… Every movement goes into the controlled-drug register.")}</Text>
               </View>
             </TouchableOpacity>
 
@@ -227,14 +229,14 @@ export default function InventoryScreen({ navigation }: Props) {
                 {form.trackBatches ? <Text style={styles.checkTick}>✓</Text> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>Track batches & expiry</Text>
-                <Text style={styles.toggleHint}>For medicines, vaccines & perishables. Enables expiry alerts and sells the right batch first.</Text>
+                <Text style={styles.toggleTitle}>{tr("Track batches & expiry")}</Text>
+                <Text style={styles.toggleHint}>{tr("For medicines, vaccines & perishables. Enables expiry alerts and sells the right batch first.")}</Text>
               </View>
             </TouchableOpacity>
 
             {form.trackBatches && (
               <View style={styles.batchBox}>
-                <Text style={styles.fieldLabel}>Sell-first rule</Text>
+                <Text style={styles.fieldLabel}>{tr("Sell-first rule")}</Text>
                 <View style={styles.segment}>
                   {(['FEFO', 'FIFO'] as const).map((p) => (
                     <TouchableOpacity key={p} style={[styles.segBtn, form.stockPolicy === p && styles.segBtnOn]} onPress={() => setForm({ ...form, stockPolicy: p })}>
@@ -243,24 +245,24 @@ export default function InventoryScreen({ navigation }: Props) {
                   ))}
                 </View>
                 <View style={[styles.two, { marginTop: 12 }]}>
-                  <Field label="Lot / batch no." value={form.lotNumber} onChangeText={(t: string) => setForm({ ...form, lotNumber: t })} half />
-                  <Field label="Expiry (YYYY-MM-DD)" value={form.expiryDate} onChangeText={(t: string) => setForm({ ...form, expiryDate: t })} placeholder="2026-12-31" half />
+                  <Field label={tr("Lot / batch no.")} value={form.lotNumber} onChangeText={(t: string) => setForm({ ...form, lotNumber: t })} half />
+                  <Field label={tr("Expiry (YYYY-MM-DD)")} value={form.expiryDate} onChangeText={(t: string) => setForm({ ...form, expiryDate: t })} placeholder="2026-12-31" half />
                 </View>
               </View>
             )}
             </ScrollView>
 
             <TouchableOpacity style={styles.saveBtn} onPress={addProduct} disabled={saving}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Add Product</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>{tr("Add Product")}</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} onPress={() => setAddOpen(false)}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancel} onPress={() => setAddOpen(false)}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
 
       <BarcodeScanner
         visible={scanOpen}
-        title="Scan product barcode"
+        title={tr("Scan product barcode")}
         onClose={() => setScanOpen(false)}
         onScanned={(code) => { setForm((f) => ({ ...f, barcode: code })); setScanOpen(false); }}
       />

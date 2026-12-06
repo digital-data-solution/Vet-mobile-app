@@ -4,6 +4,7 @@
  * Stock comes down at once; each entry records who took it, when, and for
  * which patient, so the owner can see where the store goes.
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -18,6 +19,7 @@ interface Entry { usage: string; at: string; by: string; note?: string; patient?
 const ACCENT = '#0F766E';
 
 export default function ClinicUseScreen({ route }: any) {
+  const tr = useTr();
   const presetPatient: Patient | null = route?.params?.patient || null;
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
@@ -64,7 +66,7 @@ export default function ClinicUseScreen({ route }: any) {
 
   const save = async () => {
     const items = lines.map((l) => ({ productId: l.p._id, quantity: Number(l.qty) || 0 })).filter((i) => i.quantity > 0);
-    if (!items.length) return showAlert('Nothing to record', 'Tap the items that were used.');
+    if (!items.length) return showAlert(tr("Nothing to record"), tr("Tap the items that were used."));
     setSaving(true);
     try {
       const res = await businessFetch('/api/v1/business/clinic-use', {
@@ -72,9 +74,9 @@ export default function ClinicUseScreen({ route }: any) {
         body: JSON.stringify({ items, patientId: patient?._id, note: note.trim() || undefined, staffId: activeStaffId() }),
       });
       if (res.ok) {
-        showAlert('Recorded ✅', `${items.length} item${items.length === 1 ? '' : 's'} taken from the store${patient ? ` for ${patient.name}` : ''}. Value ${money(res.body?.data?.cost || 0)}.`);
+        showAlert(tr("Recorded ✅"), `${items.length} item${items.length === 1 ? '' : 's'} taken from the store${patient ? ` for ${patient.name}` : ''}. Value ${money(res.body?.data?.cost || 0)}.`);
         setCart({}); setNote(''); if (!presetPatient) setPatient(null); load();
-      } else showAlert('Not recorded', res.body?.message || 'Could not record.');
+      } else showAlert(tr("Not recorded"), res.body?.message || 'Could not record.');
     } finally { setSaving(false); }
   };
 
@@ -83,32 +85,32 @@ export default function ClinicUseScreen({ route }: any) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <Text style={styles.intro}>Record what was taken from the store or pharmacy for treatment or ward use (IV fluids, cotton wool, syringes, drugs…). Stock comes down at once and the owner sees who took what, when and for which patient.</Text>
-      <Text style={styles.by}>Recorded by {rep ? rep.name : 'Owner'}</Text>
+      <Text style={styles.intro}>{tr("Record what was taken from the store or pharmacy for treatment or ward use (IV fluids, cotton wool, syringes, drugs…). Stock comes down at once and the owner sees who took what, when and for which patient.")}</Text>
+      <Text style={styles.by}>{tr('Recorded by')} {rep ? rep.name : tr('Owner')}</Text>
 
-      <Text style={styles.label}>For which patient?</Text>
+      <Text style={styles.label}>{tr("For which patient?")}</Text>
       <TouchableOpacity style={styles.patientBtn} onPress={() => setPickOpen(true)}>
         <Text style={styles.patientText}>{patient ? `🐾 ${patient.name}${patient.species ? ` (${patient.species})` : ''}${patient.client?.name ? ` · ${patient.client.name}` : ''}` : '🏥 General clinic / ward use — tap to pick a patient'}</Text>
       </TouchableOpacity>
 
-      <Text style={styles.label}>Items used</Text>
-      <TextInput style={styles.input} value={q} onChangeText={setQ} placeholder="Search the store…" placeholderTextColor="#9CA3AF" />
+      <Text style={styles.label}>{tr("Items used")}</Text>
+      <TextInput style={styles.input} value={q} onChangeText={setQ} placeholder={tr("Search the store…")} placeholderTextColor="#9CA3AF" />
       <View style={styles.list}>
         {filtered.map((p) => (
           <Pressable key={p._id} style={[styles.pRow, p.quantity <= 0 && { opacity: 0.45 }]} onPress={() => p.quantity > 0 && add(p)}>
             <View style={{ flex: 1 }}>
               <Text style={styles.pName}>{p.isControlled ? '🔒 ' : ''}{p.name}</Text>
-              <Text style={styles.pMeta}>{p.quantity} {p.unit || ''} in store</Text>
+              <Text style={styles.pMeta}>{p.quantity} {p.unit || ''} {tr('in store')}</Text>
             </View>
             {cart[p._id] ? <Text style={styles.inCart}>✓</Text> : <Text style={styles.plus}>＋</Text>}
           </Pressable>
         ))}
-        {!filtered.length ? <Text style={styles.empty}>No items. Add your consumables and drugs in Inventory first.</Text> : null}
+        {!filtered.length ? <Text style={styles.empty}>{tr("No items. Add your consumables and drugs in Inventory first.")}</Text> : null}
       </View>
 
       {lines.length ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Taking from the store</Text>
+          <Text style={styles.cardTitle}>{tr("Taking from the store")}</Text>
           {lines.map((l) => (
             <View key={l.p._id} style={styles.line}>
               <Text style={{ flex: 1, fontWeight: '700', color: '#111827' }}>{l.p.name}</Text>
@@ -117,29 +119,29 @@ export default function ClinicUseScreen({ route }: any) {
               <TouchableOpacity onPress={() => setQty(l.p._id, '0')}><Text style={styles.remove}>✕</Text></TouchableOpacity>
             </View>
           ))}
-          <TextInput style={[styles.input, { marginTop: 10 }]} value={note} onChangeText={setNote} placeholder="Note (optional) e.g. drip for dehydration" placeholderTextColor="#9CA3AF" />
-          <Text style={styles.cost}>Store value: {money(cost)}</Text>
+          <TextInput style={[styles.input, { marginTop: 10 }]} value={note} onChangeText={setNote} placeholder={tr("Note (optional) e.g. drip for dehydration")} placeholderTextColor="#9CA3AF" />
+          <Text style={styles.cost}>{tr('Store value')}: {money(cost)}</Text>
           <TouchableOpacity style={styles.save} onPress={save} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Record use</Text>}
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{tr("Record use")}</Text>}
           </TouchableOpacity>
-          <Text style={styles.hint}>To charge the client for items, add them to the patient's bill (Patient → + New bill) instead. Billing also takes them out of stock, so don't record them twice.</Text>
+          <Text style={styles.hint}>{tr("To charge the client for items, add them to the patient's bill (Patient → + New bill) instead. Billing also takes them out of stock, so don't record them twice.")}</Text>
         </View>
       ) : null}
 
-      <Text style={[styles.label, { marginTop: 22 }]}>Recent clinic use</Text>
+      <Text style={[styles.label, { marginTop: 22 }]}>{tr("Recent clinic use")}</Text>
       {recent.length ? recent.map((e) => (
         <View key={e.usage} style={styles.entry}>
-          <Text style={styles.entryHead}>{new Date(e.at).toLocaleString()} · {e.by}{e.patient ? ` · 🐾 ${e.patient.name}` : ' · general use'}</Text>
+          <Text style={styles.entryHead}>{new Date(e.at).toLocaleString()} · {e.by}{e.patient ? ` · 🐾 ${e.patient.name}` : ` · ${tr('general use')}`}</Text>
           <Text style={styles.entryItems}>{e.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</Text>
           <Text style={styles.entryCost}>{money(e.cost)}{e.note ? ` · ${e.note}` : ''}</Text>
         </View>
-      )) : <Text style={styles.empty}>Nothing recorded yet.</Text>}
+      )) : <Text style={styles.empty}>{tr("Nothing recorded yet.")}</Text>}
 
       <Modal visible={pickOpen} transparent animationType="slide" onRequestClose={() => setPickOpen(false)}>
         <View style={styles.modalWrap}><View style={styles.modalCard}>
-          <Text style={styles.cardTitle}>Pick the patient</Text>
-          <TextInput style={styles.input} value={pq} onChangeText={setPq} placeholder="Search patient or owner…" placeholderTextColor="#9CA3AF" />
-          <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(null); setPickOpen(false); }}><Text style={styles.pName}>🏥 General clinic / ward use (no patient)</Text></TouchableOpacity>
+          <Text style={styles.cardTitle}>{tr("Pick the patient")}</Text>
+          <TextInput style={styles.input} value={pq} onChangeText={setPq} placeholder={tr("Search patient or owner…")} placeholderTextColor="#9CA3AF" />
+          <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(null); setPickOpen(false); }}><Text style={styles.pName}>{tr("🏥 General clinic / ward use (no patient)")}</Text></TouchableOpacity>
           <FlatList data={pFiltered} keyExtractor={(p) => p._id} style={{ maxHeight: 340 }}
             renderItem={({ item }) => (
               <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(item); setPickOpen(false); }}>
@@ -147,7 +149,7 @@ export default function ClinicUseScreen({ route }: any) {
                 {item.client?.name ? <Text style={styles.pMeta}>  {item.client.name}</Text> : null}
               </TouchableOpacity>
             )} />
-          <TouchableOpacity onPress={() => setPickOpen(false)}><Text style={[styles.hint, { textAlign: 'center', marginTop: 10 }]}>Close</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setPickOpen(false)}><Text style={[styles.hint, { textAlign: 'center', marginTop: 10 }]}>{tr("Close")}</Text></TouchableOpacity>
         </View></View>
       </Modal>
     </ScrollView>

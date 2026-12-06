@@ -6,6 +6,7 @@
  * (tap a client -> ClientDetailScreen -> patients -> PatientDetailScreen).
  */
 
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -44,6 +45,7 @@ interface Props { navigation: any; }
 const TEAL = '#0D9488';
 
 export default function PracticeRecordsScreen({ navigation }: Props) {
+  const tr = useTr();
   const { t } = useTranslation();
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -81,7 +83,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
       }
       if (clientsRes.ok && clientsRes.body?.data) setClients(clientsRes.body.data);
     } catch {
-      showAlert('Error', 'Could not load Practice Records. Pull to refresh.');
+      showAlert(tr("Error"), 'Could not load Practice Records. Pull to refresh.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -116,7 +118,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
   };
 
   const submitAdd = async () => {
-    if (!name.trim()) { showAlert('Name required', t('practice.nameRequired')); return; }
+    if (!name.trim()) { showAlert(tr("Name required"), t('practice.nameRequired')); return; }
     if (remindersOn && !email.trim()) {
       showAlert('Email needed', t('practice.emailNeeded'));
       return;
@@ -131,10 +133,10 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
         setAddOpen(false);
         await load(search);
       } else {
-        showAlert('Error', res.body?.message || 'Could not add client.');
+        showAlert(tr("Error"), res.body?.message || 'Could not add client.');
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), 'Please check your connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -165,7 +167,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
               </Text>
               <Text style={styles.statusText}>
                 {status?.includedInBusinessSuite
-                  ? `Included in your Business Suite plan · ${status.daysRemaining} day${status.daysRemaining === 1 ? '' : 's'} left`
+                  ? tr('Included in your Business Suite plan · {n} days left', { n: status.daysRemaining })
                   : status?.addonActive
                   ? t('practice.daysRemaining', { count: status.daysRemaining })
                   : status?.atLimit ? t('practice.freeLimitReached') : t('practice.seePlans')}
@@ -206,8 +208,8 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
           <TouchableOpacity style={styles.clinicalCard} onPress={() => navigation.navigate('Clinical')} activeOpacity={0.85}>
             <Text style={styles.clinicalIcon}>🏥</Text>
             <View style={{ flex: 1 }}>
-              <Text style={styles.clinicalTitle}>Ward · Surgery · Grooming · Procedures</Text>
-              <Text style={styles.clinicalText}>Admit patients, log daily care, record surgeries, grooming, X-rays & more</Text>
+              <Text style={styles.clinicalTitle}>{tr("Ward · Surgery · Grooming · Procedures")}</Text>
+              <Text style={styles.clinicalText}>{tr("Admit patients, log daily care, record surgeries, grooming, X-rays & more")}</Text>
             </View>
             <Text style={styles.statusArrow}>›</Text>
           </TouchableOpacity>

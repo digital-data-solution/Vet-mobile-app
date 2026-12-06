@@ -3,6 +3,7 @@
  * was sold, used in the clinic, damaged or written off, with the cost of
  * clinic use and losses. The owner's answer to "where is my stock going?".
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -25,6 +26,7 @@ function range(k: string) {
 const n = (x: number) => (Math.round(x * 100) / 100).toString();
 
 export default function StoreReportScreen() {
+  const tr = useTr();
   const [k, setK] = useState<string>('month');
   const [data, setData] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,33 +45,33 @@ export default function StoreReportScreen() {
       <View style={styles.chips}>
         {RANGES.map((r) => (
           <TouchableOpacity key={r.key} style={[styles.chip, k === r.key && styles.chipOn]} onPress={() => setK(r.key)}>
-            <Text style={[styles.chipText, k === r.key && styles.chipTextOn]}>{r.label}</Text>
+            <Text style={[styles.chipText, k === r.key && styles.chipTextOn]}>{tr(r.label)}</Text>
           </TouchableOpacity>
         ))}
       </View>
       {loading ? <ActivityIndicator color="#0F766E" style={{ marginTop: 30 }} /> : data ? (
         <>
           <View style={styles.tiles}>
-            <View style={styles.tile}><Text style={styles.tileVal}>{money(data.totals.clinicUseCost)}</Text><Text style={styles.tileLbl}>Used in clinic (cost)</Text></View>
-            <View style={styles.tile}><Text style={[styles.tileVal, { color: '#DC2626' }]}>{money(data.totals.lostCost)}</Text><Text style={styles.tileLbl}>Damaged / missing</Text></View>
-            <View style={styles.tile}><Text style={styles.tileVal}>{data.totals.onPatients} / {data.totals.generalUse}</Text><Text style={styles.tileLbl}>On patients / general use</Text></View>
+            <View style={styles.tile}><Text style={styles.tileVal}>{money(data.totals.clinicUseCost)}</Text><Text style={styles.tileLbl}>{tr("Used in clinic (cost)")}</Text></View>
+            <View style={styles.tile}><Text style={[styles.tileVal, { color: '#DC2626' }]}>{money(data.totals.lostCost)}</Text><Text style={styles.tileLbl}>{tr("Damaged / missing")}</Text></View>
+            <View style={styles.tile}><Text style={styles.tileVal}>{data.totals.onPatients} / {data.totals.generalUse}</Text><Text style={styles.tileLbl}>{tr("On patients / general use")}</Text></View>
           </View>
-          <Text style={styles.hint}>“Missing” = counts corrected downwards in a stock check. Each line below shows where every unit went; tap Audit Log for who did it.</Text>
+          <Text style={styles.hint}>{tr("“Missing” = counts corrected downwards in a stock check. Each line below shows where every unit went; tap Audit Log for who did it.")}</Text>
           {data.items.length ? data.items.map((r) => (
             <View key={r._id} style={styles.row}>
-              <Text style={styles.name}>{r.isControlled ? '🔒 ' : ''}{r.name} <Text style={styles.onHand}>· {n(r.onHand)} {r.unit || ''} in store now</Text></Text>
+              <Text style={styles.name}>{r.isControlled ? '🔒 ' : ''}{r.name} <Text style={styles.onHand}>· {n(r.onHand)} {r.unit || ''} {tr('in store now')}</Text></Text>
               <View style={styles.cells}>
-                <Cell l="Came in" v={r.cameIn} c="#059669" />
-                <Cell l="Sold" v={r.sold} />
-                <Cell l="Clinic use" v={r.clinicUse} c="#0F766E" />
-                <Cell l="Damaged" v={r.damaged} c="#B45309" />
-                <Cell l="Count fix" v={r.adjusted} c={r.adjusted < 0 ? '#DC2626' : undefined} signed />
+                <Cell l={tr("Came in")} v={r.cameIn} c="#059669" />
+                <Cell l={tr("Sold")} v={r.sold} />
+                <Cell l={tr("Clinic use")} v={r.clinicUse} c="#0F766E" />
+                <Cell l={tr("Damaged")} v={r.damaged} c="#B45309" />
+                <Cell l={tr("Count fix")} v={r.adjusted} c={r.adjusted < 0 ? '#DC2626' : undefined} signed />
               </View>
-              {(r.clinicUseCost || r.lostCost) ? <Text style={styles.costLine}>{r.clinicUseCost ? `Clinic use ${money(r.clinicUseCost)}` : ''}{r.clinicUseCost && r.lostCost ? ' · ' : ''}{r.lostCost ? `Lost ${money(r.lostCost)}` : ''}</Text> : null}
+              {(r.clinicUseCost || r.lostCost) ? <Text style={styles.costLine}>{r.clinicUseCost ? `${tr('Clinic use')} ${money(r.clinicUseCost)}` : ''}{r.clinicUseCost && r.lostCost ? ' · ' : ''}{r.lostCost ? `${tr('Lost')} ${money(r.lostCost)}` : ''}</Text> : null}
             </View>
-          )) : <Text style={styles.empty}>No stock moved in this period.</Text>}
+          )) : <Text style={styles.empty}>{tr("No stock moved in this period.")}</Text>}
         </>
-      ) : <Text style={styles.empty}>Could not load the report.</Text>}
+      ) : <Text style={styles.empty}>{tr("Could not load the report.")}</Text>}
     </ScrollView>
   );
 }
