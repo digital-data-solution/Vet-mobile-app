@@ -134,7 +134,7 @@ export default function BusinessScreen({ navigation }: Props) {
       {isTrial ? (
         <View style={styles.trialBar}>
           <Text style={styles.trialTitle}>{tr(trialDays === 1 ? '🎁 Free trial · {n} day left' : '🎁 Free trial · {n} days left', { n: trialDays })}</Text>
-          <Text style={styles.trialText}>{tr("Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.")}</Text>
+          <Text style={styles.trialText}>{tr("This is your own clinic space, free for 30 days. Start by adding your products in Inventory, then record your first sale. Only you can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>
           <Pressable onPress={() => clearStaffSession()} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
             <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Exit trial")}</Text>
           </Pressable>

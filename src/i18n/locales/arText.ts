@@ -39,7 +39,7 @@ const AR_TEXT: Record<string, string> = {
   'Sign out': 'تسجيل الخروج',
   'Exit trial': 'الخروج من التجربة',
   '🎁 Free trial · {n} days left': '🎁 تجربة مجانية · متبقٍ {n} يوم',
-  'Everything here is a sample clinic you can change freely — record sales, add stock, print invoices. Your data stays private. Questions? Message Xpress Vet on WhatsApp.': 'كل ما هنا عيادة تجريبية يمكنك تعديلها بحرية — سجّل المبيعات وأضف المخزون واطبع الفواتير. بياناتك تبقى خاصة. لديك سؤال؟ راسل إكسبريس فِت على واتساب.',
+  'This is your own clinic space, free for 30 days. Start by adding your products in Inventory, then record your first sale. Only you can see what you add. Questions? Message Xpress Vet on WhatsApp.': 'هذه مساحة عيادتك الخاصة، مجانًا لمدة 30 يومًا. ابدأ بإضافة منتجاتك في المخزون، ثم سجّل أول عملية بيع. لا يرى ما تضيفه أحد غيرك. لديك سؤال؟ راسل إكسبريس فِت على واتساب.',
   '{n} sales today': '{n} عملية بيع اليوم',
   '{n} sale today': 'عملية بيع واحدة اليوم',
   '🎁 Free trial · {n} day left': '🎁 تجربة مجانية · متبقٍ يوم واحد',
