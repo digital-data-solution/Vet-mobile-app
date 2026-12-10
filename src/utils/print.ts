@@ -146,3 +146,47 @@ export function esc(v: unknown): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+/**
+ * Small receipt printers (thermal rolls, 80 mm or 58 mm wide). Takes a normal
+ * document and re-lays it for the roll: page as wide as the paper, black text,
+ * small logo, no colour boxes. stack=true turns wide tables (prescriptions)
+ * into one line under another so nothing is cut off.
+ */
+export type PaperSize = 'a4' | '80mm' | '58mm';
+export function forPaper(html: string, paper?: string | null, opts: { stack?: boolean } = {}): string {
+  if (paper !== '80mm' && paper !== '58mm') return html;
+  const w = paper === '58mm' ? 58 : 80;
+  const css = `
+  @page { size: ${w}mm auto; margin: 0; }
+  html, body { width: ${w}mm !important; max-width: ${w}mm !important; }
+  body { margin: 0 !important; padding: 2mm 3mm 6mm !important; font-family: Arial, Helvetica, sans-serif !important;
+         font-size: ${w === 58 ? 10 : 11}px !important; line-height: 1.3; }
+  * { color: #000 !important; background: transparent !important; box-shadow: none !important; }
+  .wrap { max-width: none !important; width: auto !important; margin: 0 !important; }
+  img { max-width: ${w === 58 ? 30 : 40}mm !important; max-height: 22mm !important; filter: grayscale(1); }
+  h1, .clinic { font-size: ${w === 58 ? 13 : 15}px !important; }
+  h2 { font-size: 12px !important; margin: 8px 0 3px !important; border-bottom: 1px dashed #000 !important; }
+  .totals { font-size: ${w === 58 ? 10 : 12}px !important; }
+  .totals div { padding: 1px 0 !important; }
+  .small, .pay, .foot { font-size: ${w === 58 ? 10 : 11}px !important; }
+  .grand { font-size: ${w === 58 ? 12 : 14}px !important; }
+  .rx { font-size: 18px !important; margin: 2px 0 !important; }
+  .sign { display: block !important; margin-top: 14px !important; }
+  .line { width: auto !important; margin-top: 12px; }
+  .alert, .pay { border: 1px dashed #000 !important; }
+  .head { border-color: #000 !important; }
+  ${w === 58 ? '.p { display: none !important; }' : ''}
+  ${opts.stack ? `
+  table, tbody, tr, td, th { display: block !important; width: auto !important; border: none !important; padding: 1px 0 !important; }
+  tr { border-bottom: 1px dashed #000 !important; padding: 3px 0 !important; }
+  th { display: none !important; }
+  table, td, th { font-size: ${w === 58 ? 10 : 11}px !important; }
+  .lbl { display: inline !important; }
+  .grid td { display: block !important; }` : `
+  table { font-size: ${w === 58 ? 10 : 11}px !important; }
+  td, th { padding: 2px 1px !important; }`}
+  `;
+  return html.includes('</head>') ? html.replace('</head>', `<style>${css}</style></head>`) : `<style>${css}</style>${html}`;
+}
+

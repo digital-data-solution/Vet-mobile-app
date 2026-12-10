@@ -20,6 +20,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -38,7 +39,7 @@ import {
 } from '../utils/casePrint';
 import HealthCertModal from '../components/HealthCertModal';
 import ConsentModal from '../components/ConsentModal';
-import { printHtml, sharePdf } from '../utils/print';
+import { printHtml, sharePdf , forPaper } from '../utils/print';
 
 type Treatment = Visit;
 interface Vaccination {
@@ -262,8 +263,12 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     if (!patient) return;
     const html = kind === 'case' ? caseSummaryHtml(patient, v, patient.clinic) : prescriptionHtml(patient, v, patient.clinic);
     const text = visitWhatsAppText(patient, v, patient.clinic);
-    if (mode === 'print') printHtml(html, text);
-    else sharePdf(html, docName(kind === 'case' ? 'case-summary' : 'prescription', v), text);
+    // On a computer both buttons open the print window, so use the clinic's printer paper;
+    // on a phone the PDF is for sharing and stays full page.
+    const paper = mode === 'print' || Platform.OS === 'web' ? (patient.clinic as any)?.paperSize : null;
+    const out = forPaper(html, paper, { stack: true });
+    if (mode === 'print') printHtml(out, text);
+    else sharePdf(out, docName(kind === 'case' ? 'case-summary' : 'prescription', v), text);
   };
   // Owner follow-up link: a private page where the owner sees visits, medicines, what is due.
   const [sharing, setSharing] = useState(false);

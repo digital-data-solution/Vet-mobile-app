@@ -1107,5 +1107,11 @@ const AR_TEXT: Record<string, string> = {
   "File attached. Tap to change": "تم إرفاق الملف. اضغط للتغيير",
   "Attach image or PDF (X-ray, scan, machine printout)": "إرفاق صورة أو PDF (أشعة، موجات صوتية، مطبوعة الجهاز)",
   "Open the patient record": "فتح سجل المريض",
+  "Printer paper (for Print on receipts and prescriptions)": "ورق الطابعة (للطباعة على الإيصالات والوصفات)",
+  "Normal page (A4)": "صفحة عادية (A4)",
+  "Receipt printer 80 mm": "طابعة إيصالات 80 مم",
+  "Receipt printer 58 mm": "طابعة إيصالات 58 مم",
+  "Small receipt printers use 80 mm or 58 mm rolls. Shared PDFs stay full page.": "تستخدم طابعات الإيصالات الصغيرة لفات 80 مم أو 58 مم. ملفات PDF المرسلة تبقى بحجم صفحة كاملة.",
+  "Veterinary Clinic": "عيادة بيطرية",
 };
 export default AR_TEXT;

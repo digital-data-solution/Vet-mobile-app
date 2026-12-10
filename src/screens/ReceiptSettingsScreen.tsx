@@ -34,7 +34,7 @@ interface Profile {
   headerName?: string; logoUrl?: string; signatureUrl?: string | null; addressLine?: string; profilePhotoUrl?: string | null;
   phone?: string; email?: string; footerNote?: string; receiptPrefix?: string;
   currency?: string; currencySymbol?: string; locale?: string; tzOffsetMinutes?: number;
-  city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string; zatca?: Zatca;
+  city?: string; country?: string; website?: string; tax?: Tax; paymentDetails?: string; zatca?: Zatca; paperSize?: string;
 }
 interface Step { key: string; label: string; done: boolean; }
 interface Props { navigation: any; }
@@ -192,7 +192,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
         body: JSON.stringify({
           headerName: p.headerName || '', logoUrl: p.logoUrl || '', signatureUrl: p.signatureUrl || null, addressLine: p.addressLine || '',
           phone: p.phone || '', email: p.email || '', footerNote: p.footerNote || '', receiptPrefix: p.receiptPrefix || '',
-          city: p.city || '', country: p.country || '', website: p.website || '', paymentDetails: p.paymentDetails || '',
+          city: p.city || '', country: p.country || '', website: p.website || '', paymentDetails: p.paymentDetails || '', paperSize: p.paperSize || 'a4',
           currency: p.currency || 'NGN', currencySymbol: p.currencySymbol || '₦',
           locale: p.locale || 'en', tzOffsetMinutes: typeof p.tzOffsetMinutes === 'number' ? p.tzOffsetMinutes : 60,
           tax: { enabled: !!tax.enabled, name: tax.name || 'VAT', rate: Number(tax.rate) || 0, number: tax.number || null, inclusive: !!tax.inclusive },
@@ -320,6 +320,18 @@ export default function ReceiptSettingsScreen(_props: Props) {
         <TextInput style={styles.input} value={p.receiptPrefix || ''} onChangeText={set('receiptPrefix')} placeholder="HP  (→ HP-ABC123)" placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>{tr("How clients pay (printed when a balance is owed)")}</Text>
         <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder={tr("e.g. Bank name · account / IBAN · account name")} placeholderTextColor="#9CA3AF" /></View>
+      <View style={styles.field}><Text style={styles.label}>{tr("Printer paper (for Print on receipts and prescriptions)")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+          {([['a4', 'Normal page (A4)'], ['80mm', 'Receipt printer 80 mm'], ['58mm', 'Receipt printer 58 mm']] as [string, string][]).map(([k, l]) => {
+            const on = (p.paperSize || 'a4') === k;
+            return (
+              <TouchableOpacity key={k} onPress={() => set('paperSize')(k)} style={{ borderWidth: 1, borderColor: on ? '#0F766E' : '#D1D5DB', backgroundColor: on ? '#F0FDFA' : '#fff', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}>
+                <Text style={{ fontSize: 13, color: on ? '#0F766E' : '#374151', fontWeight: on ? '700' : '400' }}>{tr(l)}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4 }}>{tr("Small receipt printers use 80 mm or 58 mm rolls. Shared PDFs stay full page.")}</Text></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.footerNote')}</Text>
         <TextInput style={styles.input} value={p.footerNote || ''} onChangeText={set('footerNote')} placeholder={t('receipt.thankYou')} placeholderTextColor="#9CA3AF" /></View>
 

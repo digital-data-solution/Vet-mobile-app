@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
-import { printHtml, sharePdf, emailInvoice, shareText, esc } from '../utils/print';
+import { printHtml, sharePdf, emailInvoice, shareText, esc, forPaper } from '../utils/print';
 import { money as fmtMoney, setCurrencySymbol } from '../utils/money';
 import { whatsAppLink } from '../utils/casePrint';
 
@@ -32,7 +32,7 @@ interface Business {
   headerName?: string | null; logoUrl?: string | null; addressLine?: string | null;
   phone?: string | null; email?: string | null; footerNote?: string | null;
   currency?: string | null; currencySymbol?: string | null; locale?: string | null;
-  paymentDetails?: string | null; vetName?: string | null; vcnNumber?: string | null;
+  paymentDetails?: string | null; vetName?: string | null; vcnNumber?: string | null; paperSize?: string | null;
 }
 interface PatientInfo { name: string; species?: string | null; breed?: string | null }
 interface ZatcaInfo { qrDataUrl: string; signed?: boolean; reportStatus?: string | null; invoiceNo: number; uuid?: string; sellerNameAr?: string | null; vatNumber?: string | null; crNumber?: string | null; address?: string | null }
@@ -135,7 +135,7 @@ export default function ReceiptScreen({ route }: Props) {
       <tr>
         <td>${esc(i.productName)}</td>
         <td class="c">${i.quantity}</td>
-        <td class="r">${naira(i.unitPrice)}</td>
+        <td class="r p">${naira(i.unitPrice)}</td>
         <td class="r">${naira(i.lineTotal)}</td>
       </tr>`).join('');
     const when = fmtWhen(sale.createdAt, business.tzOffsetMinutes);
@@ -167,7 +167,7 @@ export default function ReceiptScreen({ route }: Props) {
       </style></head><body><div class="wrap">
         <div class="center">
           ${b.logoUrl ? `<img class="logo" src="${esc(b.logoUrl)}"/>` : ''}
-          <h1>${esc(b.headerName || 'Sales Receipt')}</h1>
+          <h1>${esc(b.headerName || (patient ? 'Veterinary Clinic' : 'Receipt'))}</h1>
           ${b.addressLine ? `<div class="muted">${esc(b.addressLine)}</div>` : ''}
           ${b.phone ? `<div class="muted">${esc(b.phone)}</div>` : ''}
           ${b.email ? `<div class="muted">${esc(b.email)}</div>` : ''}
@@ -182,22 +182,22 @@ export default function ReceiptScreen({ route }: Props) {
           <div class="stamp">${stamp}</div>
         </div>
         <table>
-          <thead><tr><th>Item</th><th class="c">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead>
+          <thead><tr><th>Item</th><th class="c">Qty</th><th class="r p">Price</th><th class="r">Total</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <div class="totals">
           <div><span>Subtotal</span><span>${naira(sale.subtotal)}</span></div>
-          ${sale.discount ? `<div><span>{tr("Discount")}</span><span>-${naira(sale.discount)}</span></div>` : ''}
+          ${sale.discount ? `<div><span>${esc(tr("Discount"))}</span><span>-${naira(sale.discount)}</span></div>` : ''}
           ${vat ? `<div><span>${zatca ? 'VAT 15% / ضريبة القيمة المضافة' : `${esc(vat.name || 'Tax')} ${vat.rate || ''}%`}${vat.inclusive ? ' (incl.)' : ''}</span><span>${naira(vat.amount || 0)}</span></div>` : ''}
           <div class="grand"><span>${zatca ? 'TOTAL incl. VAT / الإجمالي' : 'TOTAL'}</span><span>${naira(sale.total)}</span></div>
           ${showPayments ? payments.map((p) => `<div class="small"><span>Paid ${esc(fmtDay(p.at))} · ${esc(methodLabel(p.method))}</span><span>${naira(p.amount)}</span></div>`).join('') : ''}
-          ${balance > 0 ? `<div><span>{tr("Total paid")}</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>{tr("BALANCE DUE")}</span><span>${naira(balance)}</span></div>` : ''}
-          ${!showPayments ? `<div style="margin-top:8px"><span>{tr("Payment")}</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
-          ${sale.customerName ? `<div><span>{tr("Client")}</span><span>${esc(sale.customerName)}</span></div>` : ''}
-          ${patientLine ? `<div><span>{tr("Patient")}</span><span>${esc(patientLine)}</span></div>` : ''}
-          ${b.vetName ? `<div><span>{tr("Attending vet")}</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>{tr("Served by")}</span><span>${esc(sale.staffName)}</span></div>` : ''}
+          ${balance > 0 ? `<div><span>${esc(tr("Total paid"))}</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>${esc(tr("BALANCE DUE"))}</span><span>${naira(balance)}</span></div>` : ''}
+          ${!showPayments ? `<div style="margin-top:8px"><span>${esc(tr("Payment"))}</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
+          ${sale.customerName ? `<div><span>${esc(tr("Client"))}</span><span>${esc(sale.customerName)}</span></div>` : ''}
+          ${patientLine ? `<div><span>${esc(tr("Patient"))}</span><span>${esc(patientLine)}</span></div>` : ''}
+          ${b.vetName ? `<div><span>${esc(tr("Attending vet"))}</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>${esc(tr("Served by"))}</span><span>${esc(sale.staffName)}</span></div>` : ''}
         </div>
-        ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>{tr("How to pay the balance:")}</b><br/>${esc(b.paymentDetails)}</div>` : ''}
+        ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>${esc(tr("How to pay the balance:"))}</b><br/>${esc(b.paymentDetails)}</div>` : ''}
         ${credit ? `<div class="pay" style="border-color:#6B7280"><b>CANCELLED by ${esc(cnNo)}</b> (${esc(fmtDay(credit.createdAt))})<br/>Reason: ${esc(credit.reason)}${credit.refunded ? `<br/>Refunded: ${naira(credit.refunded)}` : ''}</div>` : ''}
         ${zatca ? `<div class="center" style="margin-top:12px"><img src="${zatca.qrDataUrl}" style="width:150px;height:150px"/></div>` : ''}
         <div class="foot">${esc(b.footerNote || 'Thank you for your patronage!')}</div>
@@ -208,7 +208,7 @@ export default function ReceiptScreen({ route }: Props) {
     if (!sale) return '';
     const b = business;
     const L: string[] = [];
-    L.push((b.headerName || 'SALES RECEIPT').toUpperCase());
+    L.push((b.headerName || (patient ? 'Veterinary Clinic' : 'Receipt')).toUpperCase());
     L.push(`${docTitle} — ${stamp}`);
     if (b.addressLine) L.push(b.addressLine);
     if (b.phone) L.push(b.phone);
@@ -243,7 +243,7 @@ export default function ReceiptScreen({ route }: Props) {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.paper}>
           {business.logoUrl ? <Image source={{ uri: business.logoUrl }} style={styles.logo} resizeMode="contain" /> : null}
-          <Text style={styles.header}>{business.headerName || 'Sales Receipt'}</Text>
+          <Text style={styles.header}>{business.headerName || (patient ? tr('Veterinary Clinic') : tr('Receipt'))}</Text>
           {business.addressLine ? <Text style={styles.muted}>{business.addressLine}</Text> : null}
           {business.phone ? <Text style={styles.muted}>{business.phone}</Text> : null}
           {business.email ? <Text style={styles.muted}>{business.email}</Text> : null}
@@ -304,7 +304,7 @@ export default function ReceiptScreen({ route }: Props) {
       </ScrollView>
 
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.btnPrimary} onPress={() => printHtml(buildHtml(), buildText())}>
+        <TouchableOpacity style={styles.btnPrimary} onPress={() => printHtml(forPaper(buildHtml(), business.paperSize), buildText())}>
           <Text style={styles.btnPrimaryText}> {tr("Print / Save PDF")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnGhost} onPress={() => sharePdf(buildHtml(), `Receipt-${receiptNo}.pdf`, buildText())}>

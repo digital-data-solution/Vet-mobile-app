@@ -8,7 +8,7 @@
 import { esc } from './print';
 import { money } from './money';
 
-export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null; signatureUrl?: string | null }
+export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null; signatureUrl?: string | null; paperSize?: string | null }
 export interface Rx {
   drug: string; formulation?: string; strength?: number; strengthUnit?: string; doseMgPerKg?: number; doseMg?: number;
   amount?: number; amountUnit?: string; weightUsedKg?: number; route?: string; frequency?: string; durationDays?: number;
@@ -91,6 +91,7 @@ const css = `
   .alert{background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:6px 10px;border-radius:6px;margin:8px 0}
   .sign{margin-top:36px;display:flex;justify-content:space-between}
   .line{border-top:1px solid #111827;width:220px;padding-top:4px;font-size:12px}
+  .lbl{display:none}
   .rx{font-size:28px;font-weight:900;color:#0D9488;margin:6px 0}
 `;
 
@@ -122,7 +123,7 @@ function rxTable(list: Rx[]) {
     <td><b>${esc(r.drug)}</b>${r.formulation ? `<br/><span class="muted">${esc(r.formulation)}${r.strength ? ` ${esc(r.strength)} ${esc(r.strengthUnit || '')}` : ''}</span>` : ''}</td>
     <td>${r.amount !== undefined ? `<b>${esc(r.amount)} ${esc(r.amountUnit || '')}</b>` : r.doseMg !== undefined ? `<b>${esc(r.doseMg)} mg</b>` : ''}<br/><span class="muted">${esc(doseDetail(r))}</span></td>
     <td>${esc([r.route, r.frequency].filter(Boolean).join(' · '))}</td>
-    <td>${esc(r.durationDays ?? '')}${r.quantity ? `<br/><span class="muted">Qty: ${esc(r.quantity)}</span>` : ''}</td>
+    <td>${r.durationDays != null ? `<span class="lbl">Days: </span>${esc(r.durationDays)}` : ''}${r.quantity ? `<br/><span class="muted">Qty: ${esc(r.quantity)}</span>` : ''}</td>
     <td>${esc(r.instructions || '')}${withdrawal(r) ? `<br/><b>Withdrawal:</b> ${esc(withdrawal(r))}` : ''}</td></tr>`).join('')}
   </table>`;
 }
