@@ -7,6 +7,7 @@
  */
 
 import { staffCan } from '../utils/businessSession';
+import LabRequestModal from '../components/LabRequestModal';
 import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import {
@@ -99,6 +100,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const [lxNotes, setLxNotes] = useState(''); const [lxAttachment, setLxAttachment] = useState('');
   const [lxUploading, setLxUploading] = useState(false); const [savingLx, setSavingLx] = useState(false);
 
+  const [labReqOpen, setLabReqOpen] = useState(false);
   const [clin, setClin] = useState<{ hospitalizations: any[]; surgeries: any[]; grooming: any[]; procedures: any[] } | null>(null);
 
   const fetchPatient = useCallback(async () => {
@@ -109,6 +111,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       else showAlert(tr("Error"), res.body?.message || 'Could not load patient.');
       businessFetch(`/api/v1/practice/patients/${patientId}/invoices`, { method: 'GET' })
         .then((r) => { if (r.ok) setInvoices(r.body?.data || []); }).catch(() => {});
+      // Opening the record clears this patient's "lab results ready" alert for doctors.
+      if (staffCan('clinical')) businessFetch(`/api/v1/practice/patients/${patientId}/lab-seen`, { method: 'POST' }).catch(() => {});
       businessFetch(`/api/v1/practice/patients/${patientId}/clinical`, { method: 'GET' })
         .then((r) => { if (r.ok) setClin(r.body?.data || null); }).catch(() => {});
       businessFetch(`/api/v1/business/clinic-use?patientId=${patientId}`, { method: 'GET' })
@@ -432,7 +436,10 @@ ${clinicName}` : ''}`;
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>{tr("Lab Results")}</Text>
-        {staffCan('lab') ? <TouchableOpacity style={styles.addBtn} onPress={openAddLx}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {staffCan('clinical') ? <TouchableOpacity style={styles.addBtnGhost} onPress={() => setLabReqOpen(true)}><Text style={styles.addBtnGhostText}>{tr("Request tests")}</Text></TouchableOpacity> : null}
+          {staffCan('lab') ? <TouchableOpacity style={styles.addBtn} onPress={openAddLx}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
+        </View>
       </View>
       {(!patient.labResults || patient.labResults.length === 0) ? (
         <Text style={styles.empty}>{tr("No lab results yet.")}</Text>
@@ -443,6 +450,7 @@ ${clinicName}` : ''}`;
             <Text style={[styles.statusPill, { color: statusColor[l.status || 'pending'], borderColor: statusColor[l.status || 'pending'] }]}>{(l.status || 'pending').toUpperCase()}</Text>
           </View>
           <Text style={styles.entryMeta}>{[l.sampleType, fmt(l.performedAt)].filter(Boolean).join(' · ')}{l.technicianName ? ` · ${l.technicianName}` : ''}</Text>
+          {(l as any).requestedAt && l.status === 'pending' ? <Text style={[styles.entryMeta, { color: '#B45309' }]}>{tr('Requested by {name} · waiting for the lab', { name: (l as any).requestedByName || '' })}{(l as any).urgent ? ` · ${tr('Urgent')}` : ''}</Text> : null}
           {l.results ? <Text style={styles.entryMeta}>{tr('Results')}: {l.results}</Text> : null}
           {l.referenceRange ? <Text style={styles.entryMeta}>{tr('Reference')}: {l.referenceRange}</Text> : null}
           {l.notes ? <Text style={styles.entryNotes}>{l.notes}</Text> : null}
@@ -474,6 +482,7 @@ ${clinicName}` : ''}`;
       })()}
     </ScrollView>
 
+    <LabRequestModal patient={patient ? { _id: patient._id, name: patient.name } : null} visible={labReqOpen} onClose={() => setLabReqOpen(false)} onSent={fetchPatient} />
     <RecordPaymentModal sale={paying} onClose={() => setPaying(null)} onSaved={fetchPatient} />
 
     {/* Edit patient modal */}
@@ -601,6 +610,8 @@ const styles = StyleSheet.create({
   deleteLink: { color: '#B91C1C', fontWeight: '700', fontSize: 13, marginTop: 6 },
 
   sectionTitle: { fontSize: 15, fontWeight: '800', color: '#111827', marginTop: 6 },
+  addBtnGhost: { borderWidth: 1, borderColor: '#0F766E', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  addBtnGhostText: { color: '#0F766E', fontWeight: '600', fontSize: 12 },
   addBtn: { backgroundColor: TEAL, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   addBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
 

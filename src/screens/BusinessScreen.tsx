@@ -47,6 +47,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const [verifying, setVerifying]   = useState(false);
   const [openDept, setOpenDept]     = useState<string | null>(null);
 
+  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0 });
   const load = useCallback(async () => {
     try {
       await loadStaffSession();
@@ -61,7 +62,16 @@ export default function BusinessScreen({ navigation }: Props) {
       const sym = prof?.ok ? (prof.body?.data?.profile?.currencySymbol || prof.body?.data?.currencySymbol) : null;
       if (sym) setCurrencySymbol(sym);
       if (res.ok && res.body?.data) setStatus(res.body.data);
-      else if (res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
+      // Lab queue / results-ready counts for the department badges (clinics only;
+      // a 403 just means this login or business has no lab access).
+      Promise.all([
+        businessFetch('/api/v1/practice/lab-queue', { method: 'GET' }).catch(() => null),
+        businessFetch('/api/v1/practice/lab-alerts', { method: 'GET' }).catch(() => null),
+      ]).then(([q, a]) => setLabCounts({
+        waiting: q?.ok ? (q.body?.data || []).length : 0,
+        ready: a?.ok ? (a.body?.data || []).length : 0,
+      })).catch(() => {});
+      if (!res.ok && res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
     } catch {
       showAlert(tr("Error"), tr("Could not load your business dashboard."));
     } finally {
@@ -128,16 +138,19 @@ export default function BusinessScreen({ navigation }: Props) {
   const low = status?.lowStockCount || 0;
   const allDepts: { key: string; icon: string; title: string; items: DeptItem[]; badge?: number }[] = [
     { key: 'reception', icon: 'person-add-outline', title: 'Reception', items: [
+      { icon: 'git-network-outline', title: 'Patient flow', desc: 'Check in arrivals; see who is waiting, with the doctor, at the lab or ready to pay', route: 'FlowBoard', show: records && frontOrVet },
       { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: frontOrVet },
       { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: receptionOk },
       { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: frontOrVet },
     ] },
-    { key: 'consult', icon: 'medkit-outline', title: 'Consultation', items: [
+    { key: 'consult', icon: 'medkit-outline', title: 'Consultation', badge: labCounts.ready, items: [
+      { icon: 'git-network-outline', title: 'Patient flow', desc: 'Your waiting list, lab results ready, ward and checkout', route: 'FlowBoard', show: records && clinicalOk, badge: labCounts.ready },
       { icon: 'document-text-outline', title: 'Patient records', desc: 'History, examination, diagnosis, treatment and prescriptions', route: 'PracticeRecords', show: clinicalOk },
       { icon: 'shield-checkmark-outline', title: 'Vaccinations due', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: clinicalOk },
       { icon: 'pricetags-outline', title: 'Fee list', desc: 'Your prices for services', route: 'FeeList', show: !isStaff },
     ] },
-    { key: 'lab', icon: 'flask-outline', title: 'Laboratory', items: [
+    { key: 'lab', icon: 'flask-outline', title: 'Laboratory', badge: labCounts.waiting, items: [
+      { icon: 'list-outline', title: 'Lab queue', desc: 'Tests the doctors have requested, urgent first', route: 'LabQueue', show: labOk, badge: labCounts.waiting },
       { icon: 'flask-outline', title: 'Lab results', desc: 'Open a patient to add or view lab results', route: 'PracticeRecords', show: labOk },
       { icon: 'clipboard-outline', title: 'Tests & procedures', desc: 'Blood tests, skin scrapes, blood pressure and other procedures', route: 'Clinical', params: { tab: 'procedures' }, show: labOk },
     ] },

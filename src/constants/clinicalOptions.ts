@@ -304,3 +304,33 @@ export const PREVENTIVE_KINDS = [
   { value: 'deworming', label: 'Deworming' },
   { value: 'ectoparasite', label: 'Flea / Tick' },
 ] as const;
+
+// Common in-clinic and send-out tests a doctor can request (tick several).
+// [test, usual sample]
+export const LAB_TESTS: [string, string][] = [
+  ['Complete Blood Count (CBC)', 'Blood (EDTA)'],
+  ['Packed Cell Volume (PCV) / Total Protein', 'Blood (EDTA)'],
+  ['Blood smear (haemoparasites)', 'Blood (EDTA)'],
+  ['Biochemistry panel', 'Blood (serum)'],
+  ['Liver panel (ALT, ALP, bilirubin)', 'Blood (serum)'],
+  ['Kidney panel (urea, creatinine)', 'Blood (serum)'],
+  ['Blood glucose', 'Blood'],
+  ['Electrolytes', 'Blood (serum)'],
+  ['Urinalysis', 'Urine'],
+  ['Faecal floatation / direct smear', 'Faeces'],
+  ['Parvovirus antigen test', 'Faeces / rectal swab'],
+  ['Distemper antigen test', 'Eye / nasal swab'],
+  ['Heartworm antigen test', 'Blood'],
+  ['FIV / FeLV test', 'Blood'],
+  ['Ehrlichia / Anaplasma / Babesia test', 'Blood'],
+  ['Brucella test', 'Blood (serum)'],
+  ['Skin scraping', 'Skin'],
+  ['Ear cytology', 'Ear swab'],
+  ['Fine-needle aspirate cytology', 'Aspirate'],
+  ['Culture & sensitivity', 'Swab / fluid'],
+  ['Fungal culture / Wood\'s lamp', 'Hair / skin'],
+  ['Newcastle / Avian influenza test', 'Swab / blood'],
+  ['Post-mortem', 'Carcass'],
+  ['X-ray', 'Imaging'],
+  ['Ultrasound', 'Imaging'],
+];

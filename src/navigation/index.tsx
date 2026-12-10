@@ -63,6 +63,8 @@ import MyJobPostingsScreen          from '../screens/MyJobPostingsScreen';
 import WalletScreen                 from '../screens/WalletScreen';
 import PracticeRecordsScreen        from '../screens/PracticeRecordsScreen';
 import ClinicalScreen               from '../screens/ClinicalScreen';
+import FlowBoardScreen              from '../screens/FlowBoardScreen';
+import LabQueueScreen               from '../screens/LabQueueScreen';
 import PracticeUpgradeScreen        from '../screens/PracticeUpgradeScreen';
 import ClientDetailScreen           from '../screens/ClientDetailScreen';
 import PatientDetailScreen          from '../screens/PatientDetailScreen';
@@ -177,6 +179,8 @@ export type RootStackParamList = {
   MyJobPostings:          undefined;
   PracticeRecords:        undefined;
   Clinical:               undefined;
+  FlowBoard:              undefined;
+  LabQueue:               undefined;
   PracticeUpgrade:        undefined;
   ClientDetail:           { clientId: string; client?: any };
   PatientDetail:          { patientId: string };
@@ -785,6 +789,8 @@ export default function AppNavigator() {
                 <RootStack.Screen name="ReceiptSettings" component={ReceiptSettingsScreen} options={() => ({ headerShown: true, title: tr('Settings') })} />
                 <RootStack.Screen name="PracticeRecords" component={PracticeRecordsScreen} options={() => ({ headerShown: true, title: tr('Practice Records') })} />
                 <RootStack.Screen name="Clinical"        component={ClinicalScreen}        options={() => ({ headerShown: true, title: tr("Ward · Surgery · Grooming") })} />
+                <RootStack.Screen name="FlowBoard"       component={FlowBoardScreen}       options={() => ({ headerShown: true, title: tr("Patient flow") })} />
+                <RootStack.Screen name="LabQueue"        component={LabQueueScreen}        options={() => ({ headerShown: true, title: tr("Lab queue") })} />
                 <RootStack.Screen name="ClientDetail"    component={ClientDetailScreen}    options={() => ({ headerShown: true, title: tr("Client") })} />
                 <RootStack.Screen name="PatientDetail"   component={PatientDetailScreen}   options={() => ({ headerShown: true, title: tr('Patient') })} />
                 <RootStack.Screen name="VisitRecord"     component={VisitRecordScreen}     options={{ headerShown: true, title: 'Visit Record' }} />
@@ -885,6 +891,8 @@ export default function AppNavigator() {
                   component={ClinicalScreen}
                   options={() => ({ headerShown: true, title: tr("Ward · Surgery · Grooming") })}
                 />
+                <RootStack.Screen name="FlowBoard" component={FlowBoardScreen} options={() => ({ headerShown: true, title: tr("Patient flow") })} />
+                <RootStack.Screen name="LabQueue" component={LabQueueScreen} options={() => ({ headerShown: true, title: tr("Lab queue") })} />
                 <RootStack.Screen
                   name="PracticeUpgrade"
                   component={PracticeUpgradeScreen}
