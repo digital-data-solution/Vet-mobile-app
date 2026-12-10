@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { businessFetch } from '../api/client';
 import { money } from '../utils/money';
+import { useTr } from '../i18n/tr';
 
 interface Period { count: number; revenue: number; profit: number; }
 interface Summary {
@@ -17,6 +18,7 @@ interface Summary {
 interface Sale { _id: string; total: number; staffName: string; paymentMethod: string; items: any[]; createdAt: string; customerName?: string; }
 
 export default function SalesReportScreen() {
+  const tr = useTr();
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [sales, setSales]     = useState<Sale[]>([]);
@@ -40,7 +42,7 @@ export default function SalesReportScreen() {
     <View style={styles.statCard}>
       <Text style={styles.statLabel}>{label}</Text>
       <Text style={styles.statRev}>{money(p?.revenue)}</Text>
-      <Text style={styles.statMeta}>{p?.count || 0} sales · {money(p?.profit)} profit</Text>
+      <Text style={styles.statMeta}>{tr('{n} sales · {m} profit', { n: p?.count || 0, m: money(p?.profit) })}</Text>
     </View>
   );
 
@@ -50,24 +52,24 @@ export default function SalesReportScreen() {
         <>
           <Stat label="TODAY" p={summary.today} />
           <View style={styles.two}>
-            <View style={{ flex: 1 }}><Stat label="THIS WEEK" p={summary.week} /></View>
-            <View style={{ flex: 1 }}><Stat label="THIS MONTH" p={summary.month} /></View>
+            <View style={{ flex: 1 }}><Stat label={tr("THIS WEEK")} p={summary.week} /></View>
+            <View style={{ flex: 1 }}><Stat label={tr("THIS MONTH")} p={summary.month} /></View>
           </View>
 
-          <Text style={styles.section}>By sales rep (this month)</Text>
-          {summary.byStaff.length === 0 && <Text style={styles.empty}>No sales yet.</Text>}
+          <Text style={styles.section}>{tr("By sales rep (this month)")}</Text>
+          {summary.byStaff.length === 0 && <Text style={styles.empty}>{tr("No sales yet.")}</Text>}
           {summary.byStaff.map((s) => (
             <View key={s._id || 'owner'} style={styles.repRow}>
               <Text style={styles.repName}>{s._id || 'Owner'}</Text>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.repRev}>{money(s.revenue)}</Text>
-                <Text style={styles.repMeta}>{s.count} sales</Text>
+                <Text style={styles.repMeta}>{tr('{n} sales', { n: s.count })}</Text>
               </View>
             </View>
           ))}
 
-          <Text style={styles.section}>Top products (this month)</Text>
-          {summary.topProducts.length === 0 && <Text style={styles.empty}>No sales yet.</Text>}
+          <Text style={styles.section}>{tr("Top products (this month)")}</Text>
+          {summary.topProducts.length === 0 && <Text style={styles.empty}>{tr("No sales yet.")}</Text>}
           {summary.topProducts.map((p) => (
             <View key={p._id} style={styles.topRow}>
               <Text style={styles.topName}>{p._id}</Text>
@@ -77,8 +79,8 @@ export default function SalesReportScreen() {
         </>
       )}
 
-      <Text style={styles.section}>Recent sales</Text>
-      {sales.length === 0 && <Text style={styles.empty}>No sales recorded yet.</Text>}
+      <Text style={styles.section}>{tr("Recent sales")}</Text>
+      {sales.length === 0 && <Text style={styles.empty}>{tr("No sales recorded yet.")}</Text>}
       {sales.map((s) => (
         <View key={s._id} style={styles.saleRow}>
           <View style={{ flex: 1 }}>

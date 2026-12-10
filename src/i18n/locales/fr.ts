@@ -55,7 +55,7 @@ const fr = {
   },
   methods: { cash: 'espèces', transfer: 'virement', card: 'carte', wallet: 'portefeuille', credit: 'crédit' },
   practice: {
-    title: 'Dossiers de clinique', unlimited: '✨ Patients illimités', patients: '{{count}} / {{limit}} patients',
+    title: 'Dossiers de clinique', unlimited: 'Patients illimités', patients: '{{count}} / {{limit}} patients',
     daysRemaining: '{{count}} jours restants', freeLimitReached: 'Limite gratuite atteinte — appuyez pour améliorer',
     seePlans: 'Appuyez pour voir les offres', dueSoon: '{{count}} éléments à échéance sous 14 jours',
     clients: 'Clients', addClient: '+ Ajouter un client', searchClients: 'Rechercher des clients…',

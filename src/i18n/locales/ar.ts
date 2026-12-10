@@ -55,7 +55,7 @@ const ar = {
   },
   methods: { cash: 'نقدًا', transfer: 'تحويل', card: 'بطاقة', wallet: 'محفظة', credit: 'آجل' },
   practice: {
-    title: 'سجلات العيادة', unlimited: '✨ مرضى بلا حدود', patients: '{{count}} / {{limit}} مريض',
+    title: 'سجلات العيادة', unlimited: 'مرضى بلا حدود', patients: '{{count}} / {{limit}} مريض',
     daysRemaining: 'متبقٍ {{count}} يوم', freeLimitReached: 'انتهى الحد المجاني — اضغط للترقية',
     seePlans: 'اضغط لعرض باقات سجلات العيادة', dueSoon: '{{count}} عنصر مستحق خلال 14 يومًا القادمة',
     clients: 'العملاء', addClient: '+ إضافة عميل', searchClients: 'بحث عن عملاء…',

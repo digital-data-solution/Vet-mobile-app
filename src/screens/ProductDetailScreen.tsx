@@ -3,6 +3,7 @@
  * mandatory reason — the theft-control path), edit details, archive, and the
  * product's own movement history.
  */
+import { useTr } from '../i18n/tr';
 import { money, drugRegLabel } from '../utils/money';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -32,6 +33,7 @@ function validExpiry(s: string) {
 const TYPE_LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Restock', sale: 'Sale', return: 'Return', adjustment: 'Adjustment', damage: 'Damage/Loss', clinic_use: 'Used in clinic' };
 
 export default function ProductDetailScreen({ navigation, route }: Props) {
+  const tr = useTr();
   const { productId } = route.params;
   const [loading, setLoading] = useState(true);
   const [product, setProduct] = useState<Product | null>(null);
@@ -73,8 +75,8 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
 
   const doRestock = async () => {
     const qty = parseInt(restockQty, 10);
-    if (!qty || qty <= 0) return showAlert('Quantity', 'Enter how many you received.');
-    if (product?.trackBatches && !validExpiry(restockExp)) return showAlert('Expiry date', 'Enter the expiry as YYYY-MM-DD, or leave it blank.');
+    if (!qty || qty <= 0) return showAlert(tr("Quantity"), tr("Enter how many you received."));
+    if (product?.trackBatches && !validExpiry(restockExp)) return showAlert(tr("Expiry date"), tr("Enter the expiry as YYYY-MM-DD, or leave it blank."));
     setBusy(true);
     try {
       const res = await businessFetch(`/api/v1/business/products/${productId}/restock`, {
@@ -88,7 +90,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         }),
       });
       if (res.ok) { setModal(null); setRestockQty(''); setRestockCost(''); setRestockLot(''); setRestockExp(''); load(); }
-      else showAlert('Error', res.body?.message || 'Could not add stock.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not add stock.');
     } finally { setBusy(false); }
   };
 
@@ -96,20 +98,20 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
     'Write off this batch?',
     `${b.quantity} unit(s)${b.lotNumber ? ` from lot ${b.lotNumber}` : ''} will be removed and logged as damage/expired. This can't be undone.`,
     [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Write off', style: 'destructive', onPress: async () => {
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Write off"), style: 'destructive', onPress: async () => {
         const res = await businessFetch(`/api/v1/business/batches/${b._id}/write-off`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reason: b.expired ? 'Expired' : 'Damaged/removed', staffId: activeStaffId() }),
         });
-        if (res.ok) load(); else showAlert('Error', res.body?.message || 'Could not write off batch.');
+        if (res.ok) load(); else showAlert(tr("Error"), res.body?.message || 'Could not write off batch.');
       } },
     ],
   );
 
   const doAdjust = async () => {
-    if (newQty === '' || isNaN(Number(newQty))) return showAlert('Count', 'Enter the new count.');
-    if (!reason.trim()) return showAlert('Reason required', 'Say why the count is changing (recount, damage, loss…).');
+    if (newQty === '' || isNaN(Number(newQty))) return showAlert(tr("Count"), tr("Enter the new count."));
+    if (!reason.trim()) return showAlert(tr("Reason required"), tr("Say why the count is changing (recount, damage, loss…)."));
     setBusy(true);
     try {
       const res = await businessFetch(`/api/v1/business/products/${productId}/adjust`, {
@@ -117,7 +119,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         body: JSON.stringify({ newQuantity: parseInt(newQty, 10), reason: reason.trim(), staffId: activeStaffId() }),
       });
       if (res.ok) { setModal(null); setNewQty(''); setReason(''); load(); }
-      else showAlert('Error', res.body?.message || 'Could not adjust stock.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not adjust stock.');
     } finally { setBusy(false); }
   };
 
@@ -139,13 +141,13 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         }),
       });
       if (res.ok) { setModal(null); load(); }
-      else showAlert('Error', res.body?.message || 'Could not save.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not save.');
     } finally { setBusy(false); }
   };
 
-  const archive = () => showAlert('Archive product?', 'It will be hidden from your inventory. Sales history is kept.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Archive', style: 'destructive', onPress: async () => {
+  const archive = () => showAlert(tr("Archive product?"), tr("It will be hidden from your inventory. Sales history is kept."), [
+    { text: tr("Cancel"), style: 'cancel' },
+    { text: tr("Archive"), style: 'destructive', onPress: async () => {
       const res = await businessFetch(`/api/v1/business/products/${productId}`, { method: 'DELETE' });
       if (res.ok) navigation.goBack();
     } },
@@ -173,15 +175,15 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
       </View>
 
       <View style={styles.actions}>
-        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#059669' }]} onPress={() => setModal('restock')}><Text style={styles.actText}>＋ Restock</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#D97706' }]} onPress={() => setModal('adjust')}><Text style={styles.actText}>Adjust</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#4338CA' }]} onPress={() => setModal('edit')}><Text style={styles.actText}>✎ Edit</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#059669' }]} onPress={() => setModal('restock')}><Text style={styles.actText}>{tr("＋ Restock")}</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#D97706' }]} onPress={() => setModal('adjust')}><Text style={styles.actText}>{tr("Adjust")}</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#4338CA' }]} onPress={() => setModal('edit')}><Text style={styles.actText}>{tr("✎ Edit")}</Text></TouchableOpacity>
       </View>
 
       {product.trackBatches && (
         <>
           <Text style={styles.sectionTitle}>Batches · {product.stockPolicy === 'FIFO' ? 'oldest sold first' : 'earliest expiry sold first'}</Text>
-          {(product.batches || []).length === 0 && <Text style={styles.empty}>No stock in yet. Restock to add a batch.</Text>}
+          {(product.batches || []).length === 0 && <Text style={styles.empty}>{tr("No stock in yet. Restock to add a batch.")}</Text>}
           {(product.batches || []).map((b, i) => {
             const d = daysUntil(b.expiryDate);
             const state = b.expired ? 'expired' : d <= 30 ? 'soon' : 'ok';
@@ -197,7 +199,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
                 </View>
                 <Text style={styles.batchQty}>{b.quantity}</Text>
                 <TouchableOpacity style={styles.writeOff} onPress={() => writeOffBatch(b)}>
-                  <Text style={styles.writeOffText}>Write off</Text>
+                  <Text style={styles.writeOffText}>{tr("Write off")}</Text>
                 </TouchableOpacity>
               </View>
             );
@@ -205,8 +207,8 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         </>
       )}
 
-      <Text style={styles.sectionTitle}>Stock history</Text>
-      {(product.movements || []).length === 0 && <Text style={styles.empty}>No movements yet.</Text>}
+      <Text style={styles.sectionTitle}>{tr("Stock history")}</Text>
+      {(product.movements || []).length === 0 && <Text style={styles.empty}>{tr("No movements yet.")}</Text>}
       {(product.movements || []).map((m) => (
         <View key={m._id} style={styles.moveRow}>
           <View style={{ flex: 1 }}>
@@ -219,49 +221,49 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         </View>
       ))}
 
-      <TouchableOpacity style={styles.archive} onPress={archive}><Text style={styles.archiveText}>Archive this product</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.archive} onPress={archive}><Text style={styles.archiveText}>{tr("Archive this product")}</Text></TouchableOpacity>
 
       {/* Restock */}
-      <SheetModal visible={modal === 'restock'} title="Add stock" onClose={() => setModal(null)}>
-        <Field label="Quantity received" value={restockQty} onChangeText={setRestockQty} keyboardType="numeric" autoFocus />
-        <Field label="Unit cost (optional)" value={restockCost} onChangeText={setRestockCost} keyboardType="numeric" />
+      <SheetModal visible={modal === 'restock'} title={tr("Add stock")} onClose={() => setModal(null)}>
+        <Field label={tr("Quantity received")} value={restockQty} onChangeText={setRestockQty} keyboardType="numeric" autoFocus />
+        <Field label={tr("Unit cost (optional)")} value={restockCost} onChangeText={setRestockCost} keyboardType="numeric" />
         {product.trackBatches && (
           <>
-            <Text style={styles.hint}>This item tracks batches — record this delivery's lot and expiry so it's sold in the right order.</Text>
-            <Field label="Lot / batch no." value={restockLot} onChangeText={setRestockLot} placeholder="e.g. RC-2246" />
-            <Field label="Expiry (YYYY-MM-DD)" value={restockExp} onChangeText={setRestockExp} placeholder="2026-12-31" />
+            <Text style={styles.hint}>{tr("This item tracks batches — record this delivery's lot and expiry so it's sold in the right order.")}</Text>
+            <Field label={tr("Lot / batch no.")} value={restockLot} onChangeText={setRestockLot} placeholder={tr("e.g. RC-2246")} />
+            <Field label={tr("Expiry (YYYY-MM-DD)")} value={restockExp} onChangeText={setRestockExp} placeholder="2026-12-31" />
           </>
         )}
-        <PrimaryBtn label="Add Stock" busy={busy} onPress={doRestock} />
+        <PrimaryBtn label={tr("Add Stock")} busy={busy} onPress={doRestock} />
       </SheetModal>
 
       {/* Adjust */}
-      <SheetModal visible={modal === 'adjust'} title="Adjust count" onClose={() => setModal(null)}>
+      <SheetModal visible={modal === 'adjust'} title={tr("Adjust count")} onClose={() => setModal(null)}>
         <Text style={styles.hint}>Use this for a recount, damage or loss. Current count: {product.quantity}. This is logged with your name.</Text>
-        <Field label="New count" value={newQty} onChangeText={setNewQty} keyboardType="numeric" autoFocus />
-        <Field label="Reason (required)" value={reason} onChangeText={setReason} placeholder="e.g. recount, expired, damaged" />
-        <PrimaryBtn label="Save Adjustment" busy={busy} onPress={doAdjust} />
+        <Field label={tr("New count")} value={newQty} onChangeText={setNewQty} keyboardType="numeric" autoFocus />
+        <Field label={tr("Reason (required)")} value={reason} onChangeText={setReason} placeholder={tr("e.g. recount, expired, damaged")} />
+        <PrimaryBtn label={tr("Save Adjustment")} busy={busy} onPress={doAdjust} />
       </SheetModal>
 
       {/* Edit */}
-      <SheetModal visible={modal === 'edit'} title="Edit product" onClose={() => setModal(null)}>
-        <Field label="Name" value={edit.name} onChangeText={(t: string) => setEdit({ ...edit, name: t })} />
-        <Field label="SKU (stock code)" value={edit.sku} onChangeText={(t: string) => setEdit({ ...edit, sku: t })} autoCapitalize="characters" placeholder="e.g. FOOD-ROYA-8F2" />
-        <Field label="Barcode" value={edit.barcode} onChangeText={(t: string) => setEdit({ ...edit, barcode: t })} keyboardType="numeric" placeholder="Scan or type" />
-        <Field label="Sell price" value={edit.sellPrice} onChangeText={(t: string) => setEdit({ ...edit, sellPrice: t })} keyboardType="numeric" />
-        <Field label="Cost price" value={edit.costPrice} onChangeText={(t: string) => setEdit({ ...edit, costPrice: t })} keyboardType="numeric" />
-        <Field label="Low-stock alert at" value={edit.lowStockThreshold} onChangeText={(t: string) => setEdit({ ...edit, lowStockThreshold: t })} keyboardType="numeric" />
+      <SheetModal visible={modal === 'edit'} title={tr("Edit product")} onClose={() => setModal(null)}>
+        <Field label={tr("Name")} value={edit.name} onChangeText={(t: string) => setEdit({ ...edit, name: t })} />
+        <Field label={tr("SKU (stock code)")} value={edit.sku} onChangeText={(t: string) => setEdit({ ...edit, sku: t })} autoCapitalize="characters" placeholder={tr("e.g. FOOD-ROYA-8F2")} />
+        <Field label={tr("Barcode")} value={edit.barcode} onChangeText={(t: string) => setEdit({ ...edit, barcode: t })} keyboardType="numeric" placeholder={tr("Scan or type")} />
+        <Field label={tr("Sell price")} value={edit.sellPrice} onChangeText={(t: string) => setEdit({ ...edit, sellPrice: t })} keyboardType="numeric" />
+        <Field label={tr("Cost price")} value={edit.costPrice} onChangeText={(t: string) => setEdit({ ...edit, costPrice: t })} keyboardType="numeric" />
+        <Field label={tr("Low-stock alert at")} value={edit.lowStockThreshold} onChangeText={(t: string) => setEdit({ ...edit, lowStockThreshold: t })} keyboardType="numeric" />
         <Field label={`${drugRegLabel()} reg. no. (drugs)`} value={edit.nafdacNo} onChangeText={(t: string) => setEdit({ ...edit, nafdacNo: t })} autoCapitalize="characters" placeholder="e.g. A4-1234" />
-        <Field label="Supplier" value={edit.supplier} onChangeText={(t: string) => setEdit({ ...edit, supplier: t })} />
+        <Field label={tr("Supplier")} value={edit.supplier} onChangeText={(t: string) => setEdit({ ...edit, supplier: t })} />
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }} onPress={() => setEdit({ ...edit, isControlled: !edit.isControlled })}>
           <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#B91C1C', backgroundColor: edit.isControlled ? '#B91C1C' : '#fff', alignItems: 'center', justifyContent: 'center' }}>
             {edit.isControlled ? <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text> : null}
           </View>
-          <Text style={{ flex: 1, fontSize: 13, color: '#374151' }}>Controlled drug (ketamine, diazepam, tramadol…) — log every movement in the controlled-drug register</Text>
+          <Text style={{ flex: 1, fontSize: 13, color: '#374151' }}>{tr("Controlled drug (ketamine, diazepam, tramadol…) — log every movement in the controlled-drug register")}</Text>
         </TouchableOpacity>
         {product.trackBatches && (
           <>
-            <Text style={styles.fieldLabel}>Sell-first rule</Text>
+            <Text style={styles.fieldLabel}>{tr("Sell-first rule")}</Text>
             <View style={styles.segment}>
               {(['FEFO', 'FIFO'] as const).map((p) => (
                 <TouchableOpacity key={p} style={[styles.segBtn, edit.stockPolicy === p && styles.segBtnOn]} onPress={() => setEdit({ ...edit, stockPolicy: p })}>
@@ -271,20 +273,21 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
             </View>
           </>
         )}
-        <PrimaryBtn label="Save" busy={busy} onPress={doEdit} />
+        <PrimaryBtn label={tr("Save")} busy={busy} onPress={doEdit} />
       </SheetModal>
     </ScrollView>
   );
 }
 
 function SheetModal({ visible, title, onClose, children }: any) {
+  const tr = useTr();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalWrap}>
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>{title}</Text>
           {children}
-          <TouchableOpacity style={styles.cancel} onPress={onClose}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.cancel} onPress={onClose}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
         </View>
       </View>
     </Modal>

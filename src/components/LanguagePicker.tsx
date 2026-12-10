@@ -3,6 +3,7 @@
  * current language and opens a sheet to change it app-wide (persisted, and
  * Arabic flips to RTL). Drop <LanguagePicker /> anywhere (e.g. Profile).
  */
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -19,7 +20,7 @@ export default function LanguagePicker() {
   return (
     <>
       <Pressable style={styles.row} onPress={() => setOpen(true)}>
-        <Text style={styles.emoji}>🌐</Text>
+        <Ionicons name="globe-outline" size={20} color="#0F766E" style={{ marginRight: 12 }} />
         <View style={{ flex: 1 }}>
           <Text style={styles.label}>{t('common.language')}</Text>
           <Text style={styles.value}>{activeLabel}</Text>

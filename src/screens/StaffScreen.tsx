@@ -5,6 +5,7 @@
  * returns 402 with STAFF_REQUIRES_UPGRADE on the free tier) — that gate is
  * surfaced here. A seats summary at the top links to seat purchase.
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -56,6 +57,7 @@ function PermissionToggles({ value, onChange }: { value: StaffPermissions; onCha
 }
 
 export default function StaffScreen({ navigation }: Props) {
+  const tr = useTr();
   const [loading, setLoading] = useState(true);
   const [staff, setStaff]     = useState<Staff[]>([]);
   const [seats, setSeats]     = useState<SeatInfo | null>(null);
@@ -105,9 +107,9 @@ export default function StaffScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const addStaff = async () => {
-    if (!name.trim()) return showAlert('Name', 'Enter the staff member\'s name.');
-    if (pin && !/^\d{4,6}$/.test(pin)) return showAlert('PIN', 'PIN must be 4–6 digits (or leave blank).');
-    if (username.trim() && password.length < 6) return showAlert('Password', 'Password must be at least 6 characters.');
+    if (!name.trim()) return showAlert(tr("Name"), 'Enter the staff member\'s name.');
+    if (pin && !/^\d{4,6}$/.test(pin)) return showAlert('PIN', tr("PIN must be 4–6 digits (or leave blank)."));
+    if (username.trim() && password.length < 6) return showAlert(tr("Password"), tr("Password must be at least 6 characters."));
     setSaving(true);
     try {
       const res = await businessFetch('/api/v1/business/staff', {
@@ -125,34 +127,34 @@ export default function StaffScreen({ navigation }: Props) {
         load();
       } else if (res.status === 402) {
         setAddOpen(false);
-        showAlert('Upgrade needed', res.body?.message || 'Staff logins need the Business Suite upgrade.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Upgrade', onPress: () => navigation.navigate('BusinessUpgrade') },
+        showAlert(tr("Upgrade needed"), res.body?.message || 'Staff logins need the Business Suite upgrade.', [
+          { text: tr("Not now"), style: 'cancel' },
+          { text: tr("Upgrade"), onPress: () => navigation.navigate('BusinessUpgrade') },
         ]);
       } else {
-        showAlert('Error', res.body?.message || 'Could not add staff.');
+        showAlert(tr("Error"), res.body?.message || 'Could not add staff.');
       }
     } finally { setSaving(false); }
   };
 
   const doResetPin = async () => {
-    if (!resetFor || !/^\d{4,6}$/.test(resetPin)) return showAlert('PIN', 'PIN must be 4–6 digits.');
+    if (!resetFor || !/^\d{4,6}$/.test(resetPin)) return showAlert('PIN', tr("PIN must be 4–6 digits."));
     const res = await businessFetch(`/api/v1/business/staff/${resetFor._id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pin: resetPin }),
     });
-    if (res.ok) { setResetFor(null); setResetPin(''); showAlert('Done', 'PIN updated.'); }
-    else showAlert('Error', res.body?.message || 'Could not reset PIN.');
+    if (res.ok) { setResetFor(null); setResetPin(''); showAlert(tr("Done"), tr("PIN updated.")); }
+    else showAlert(tr("Error"), res.body?.message || 'Could not reset PIN.');
   };
 
   const doResetPassword = async () => {
-    if (!pwFor || newPw.length < 6) return showAlert('Password', 'Password must be at least 6 characters.');
+    if (!pwFor || newPw.length < 6) return showAlert(tr("Password"), tr("Password must be at least 6 characters."));
     const res = await businessFetch(`/api/v1/business/staff/${pwFor._id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: newPw }),
     });
-    if (res.ok) { setPwFor(null); setNewPw(''); showAlert('Done', 'Password updated.'); }
-    else showAlert('Error', res.body?.message || 'Could not reset password.');
+    if (res.ok) { setPwFor(null); setNewPw(''); showAlert(tr("Done"), tr("Password updated.")); }
+    else showAlert(tr("Error"), res.body?.message || 'Could not reset password.');
   };
 
   const openEdit = (s: Staff) => {
@@ -170,14 +172,14 @@ export default function StaffScreen({ navigation }: Props) {
         permissions: editPerms,
       }),
     });
-    if (res.ok) { setEditFor(null); load(); showAlert('Done', 'Staff updated.'); }
-    else showAlert('Error', res.body?.message || 'Could not update staff.');
+    if (res.ok) { setEditFor(null); load(); showAlert(tr("Done"), tr("Staff updated.")); }
+    else showAlert(tr("Error"), res.body?.message || 'Could not update staff.');
   };
 
   const toggleActive = (s: Staff) => {
     const action = s.isActive ? 'Deactivate' : 'Reactivate';
     showAlert(`${action} ${s.name}?`, s.isActive ? 'They will no longer be able to sign in.' : 'They can sign in again.', [
-      { text: 'Cancel', style: 'cancel' },
+      { text: tr("Cancel"), style: 'cancel' },
       { text: action, onPress: async () => {
         const res = s.isActive
           ? await businessFetch(`/api/v1/business/staff/${s._id}`, { method: 'DELETE' })
@@ -194,11 +196,11 @@ export default function StaffScreen({ navigation }: Props) {
       {seats && (
         <View style={styles.seatBar}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.seatLabel}>Seats</Text>
-            <Text style={styles.seatValue}>{seats.staffCount} of {seats.includedSeats + seats.seatsPaid} used</Text>
+            <Text style={styles.seatLabel}>{tr("Seats")}</Text>
+            <Text style={styles.seatValue}>{tr('{a} of {b} used', { a: seats.staffCount, b: seats.includedSeats + seats.seatsPaid })}</Text>
           </View>
           <TouchableOpacity style={styles.seatBtn} onPress={() => navigation.navigate('BusinessUpgrade', { seats: true })}>
-            <Text style={styles.seatBtnText}>Add seats</Text>
+            <Text style={styles.seatBtnText}>{tr("Add seats")}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -211,7 +213,7 @@ export default function StaffScreen({ navigation }: Props) {
         data={staff}
         keyExtractor={(i) => i._id}
         contentContainerStyle={{ padding: 16, paddingBottom: 90 }}
-        ListEmptyComponent={<Text style={styles.empty}>No staff yet. Tap ＋ to add your first.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("No staff yet. Tap ＋ to add your first.")}</Text>}
         renderItem={({ item }) => (
           <View style={[styles.row, !item.isActive && { opacity: 0.5 }]}>
             <View style={{ flex: 1 }}>
@@ -221,7 +223,7 @@ export default function StaffScreen({ navigation }: Props) {
               </Text>
             </View>
             <View style={styles.rowBtns}>
-              <TouchableOpacity style={styles.smallBtn} onPress={() => openEdit(item)}><Text style={styles.smallBtnText}>Edit</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.smallBtn} onPress={() => openEdit(item)}><Text style={styles.smallBtnText}>{tr("Edit")}</Text></TouchableOpacity>
               <TouchableOpacity style={styles.smallBtn} onPress={() => setResetFor(item)}><Text style={styles.smallBtnText}>PIN</Text></TouchableOpacity>
               <TouchableOpacity style={styles.smallBtn} onPress={() => setPwFor(item)}><Text style={styles.smallBtnText}>PW</Text></TouchableOpacity>
               <TouchableOpacity style={styles.smallBtn} onPress={() => toggleActive(item)}><Text style={styles.smallBtnText}>{item.isActive ? 'Off' : 'On'}</Text></TouchableOpacity>
@@ -236,19 +238,19 @@ export default function StaffScreen({ navigation }: Props) {
       <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
         <View style={styles.modalWrap}><View style={styles.modalCard}>
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.modalTitle}>Add Staff</Text>
-            <Text style={styles.fieldLabel}>Name</Text>
-            <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Amaka" placeholderTextColor="#9CA3AF" />
+            <Text style={styles.modalTitle}>{tr("Add Staff")}</Text>
+            <Text style={styles.fieldLabel}>{tr("Name")}</Text>
+            <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={tr("e.g. Amaka")} placeholderTextColor="#9CA3AF" />
 
-            <Text style={styles.fieldLabel}>Shared-till PIN (4–6 digits, optional)</Text>
+            <Text style={styles.fieldLabel}>{tr("Shared-till PIN (4–6 digits, optional)")}</Text>
             <TextInput style={styles.input} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••" placeholderTextColor="#9CA3AF" />
 
-            <Text style={styles.fieldLabel}>Username (for own-phone login, optional)</Text>
-            <TextInput style={styles.input} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} placeholder="e.g. amaka" placeholderTextColor="#9CA3AF" />
-            <Text style={styles.fieldLabel}>Password (min 6 chars)</Text>
-            <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder="Set a password" placeholderTextColor="#9CA3AF" />
+            <Text style={styles.fieldLabel}>{tr("Username (for own-phone login, optional)")}</Text>
+            <TextInput style={styles.input} value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} placeholder={tr("e.g. amaka")} placeholderTextColor="#9CA3AF" />
+            <Text style={styles.fieldLabel}>{tr("Password (min 6 chars)")}</Text>
+            <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder={tr("Set a password")} placeholderTextColor="#9CA3AF" />
 
-            <Text style={styles.fieldLabel}>Role</Text>
+            <Text style={styles.fieldLabel}>{tr("Role")}</Text>
             <View style={styles.roleRow}>
               {(['rep', 'manager'] as const).map((r) => (
                 <TouchableOpacity key={r} style={[styles.roleChip, role === r && styles.roleOn]} onPress={() => setRole(r)}>
@@ -257,13 +259,13 @@ export default function StaffScreen({ navigation }: Props) {
               ))}
             </View>
 
-            <Text style={styles.fieldLabel}>Permissions</Text>
+            <Text style={styles.fieldLabel}>{tr("Permissions")}</Text>
             <PermissionToggles value={addPerms} onChange={setAddPerms} />
 
             <TouchableOpacity style={styles.saveBtn} onPress={addStaff} disabled={saving}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Add Staff</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>{tr("Add Staff")}</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} onPress={() => setAddOpen(false)}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancel} onPress={() => setAddOpen(false)}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
           </ScrollView>
         </View></View>
       </Modal>
@@ -272,13 +274,13 @@ export default function StaffScreen({ navigation }: Props) {
       <Modal visible={!!editFor} transparent animationType="slide" onRequestClose={() => setEditFor(null)}>
         <View style={styles.modalWrap}><View style={styles.modalCard}>
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={styles.modalTitle}>Edit {editFor?.name}</Text>
-            <Text style={styles.fieldLabel}>Username</Text>
-            <TextInput style={styles.input} value={editUsername} onChangeText={setEditUsername} autoCapitalize="none" autoCorrect={false} placeholder="Username" placeholderTextColor="#9CA3AF" />
-            <Text style={styles.fieldLabel}>Permissions</Text>
+            <Text style={styles.modalTitle}>{tr('Edit')} {editFor?.name}</Text>
+            <Text style={styles.fieldLabel}>{tr("Username")}</Text>
+            <TextInput style={styles.input} value={editUsername} onChangeText={setEditUsername} autoCapitalize="none" autoCorrect={false} placeholder={tr("Username")} placeholderTextColor="#9CA3AF" />
+            <Text style={styles.fieldLabel}>{tr("Permissions")}</Text>
             <PermissionToggles value={editPerms} onChange={setEditPerms} />
-            <TouchableOpacity style={styles.saveBtn} onPress={doEdit}><Text style={styles.saveBtnText}>Save</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} onPress={() => setEditFor(null)}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.saveBtn} onPress={doEdit}><Text style={styles.saveBtnText}>{tr("Save")}</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancel} onPress={() => setEditFor(null)}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
           </ScrollView>
         </View></View>
       </Modal>
@@ -287,9 +289,9 @@ export default function StaffScreen({ navigation }: Props) {
       <Modal visible={!!resetFor} transparent animationType="slide" onRequestClose={() => setResetFor(null)}>
         <View style={styles.modalWrap}><View style={styles.modalCard}>
           <Text style={styles.modalTitle}>Reset PIN for {resetFor?.name}</Text>
-          <TextInput style={styles.input} value={resetPin} onChangeText={setResetPin} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="New PIN" placeholderTextColor="#9CA3AF" autoFocus />
-          <TouchableOpacity style={styles.saveBtn} onPress={doResetPin}><Text style={styles.saveBtnText}>Update PIN</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.cancel} onPress={() => { setResetFor(null); setResetPin(''); }}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+          <TextInput style={styles.input} value={resetPin} onChangeText={setResetPin} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder={tr("New PIN")} placeholderTextColor="#9CA3AF" autoFocus />
+          <TouchableOpacity style={styles.saveBtn} onPress={doResetPin}><Text style={styles.saveBtnText}>{tr("Update PIN")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.cancel} onPress={() => { setResetFor(null); setResetPin(''); }}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
         </View></View>
       </Modal>
 
@@ -297,9 +299,9 @@ export default function StaffScreen({ navigation }: Props) {
       <Modal visible={!!pwFor} transparent animationType="slide" onRequestClose={() => setPwFor(null)}>
         <View style={styles.modalWrap}><View style={styles.modalCard}>
           <Text style={styles.modalTitle}>Reset password for {pwFor?.name}</Text>
-          <TextInput style={styles.input} value={newPw} onChangeText={setNewPw} secureTextEntry placeholder="New password (min 6 chars)" placeholderTextColor="#9CA3AF" autoFocus />
-          <TouchableOpacity style={styles.saveBtn} onPress={doResetPassword}><Text style={styles.saveBtnText}>Update Password</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.cancel} onPress={() => { setPwFor(null); setNewPw(''); }}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+          <TextInput style={styles.input} value={newPw} onChangeText={setNewPw} secureTextEntry placeholder={tr("New password (min 6 chars)")} placeholderTextColor="#9CA3AF" autoFocus />
+          <TouchableOpacity style={styles.saveBtn} onPress={doResetPassword}><Text style={styles.saveBtnText}>{tr("Update Password")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.cancel} onPress={() => { setPwFor(null); setNewPw(''); }}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
         </View></View>
       </Modal>
     </View>

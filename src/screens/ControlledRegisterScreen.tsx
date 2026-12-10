@@ -5,6 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { businessFetch } from '../api/client';
 import { downloadCsv } from '../utils/print';
 import { drugRegLabel } from '../utils/money';
+import { useTr } from '../i18n/tr';
 
 const TEAL = '#0D9488';
 interface Entry { at: string; type: string; change: number; balance: number; by?: string; reason?: string | null; patient?: string | null; client?: string | null }
@@ -12,6 +13,7 @@ interface Block { product: { _id: string; name: string; unit?: string; quantity:
 const LABEL: Record<string, string> = { initial: 'Opening stock', restock: 'Received', sale: 'Dispensed', return: 'Returned', adjustment: 'Adjusted', damage: 'Damaged / wasted', clinic_use: 'Administered in clinic' };
 
 export default function ControlledRegisterScreen() {
+  const tr = useTr();
   const [data, setData] = useState<Block[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -33,15 +35,15 @@ export default function ControlledRegisterScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: '#F9FAFB' }} contentContainerStyle={{ padding: 16, paddingBottom: 50 }}>
       {!data.length ? (
-        <Text style={styles.empty}>No controlled drugs yet. In Inventory, open a product (e.g. ketamine, diazepam, tramadol) and tick “Controlled drug”. Every receipt, dispense and adjustment is then logged here with who did it and for which patient.</Text>
+        <Text style={styles.empty}>{tr("No controlled drugs yet. In Inventory, open a product (e.g. ketamine, diazepam, tramadol) and tick “Controlled drug”. Every receipt, dispense and adjustment is then logged here with who did it and for which patient.")}</Text>
       ) : (
-        <TouchableOpacity style={styles.export} onPress={exportCsv}><Text style={styles.exportText}>Export register (CSV)</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.export} onPress={exportCsv}><Text style={styles.exportText}>{tr("Export register (CSV)")}</Text></TouchableOpacity>
       )}
       {data.map((b) => (
         <View key={b.product._id} style={styles.card}>
           <Text style={styles.title}>{b.product.name}</Text>
           <Text style={styles.meta}>In stock: {b.product.quantity} {b.product.unit || ''}{b.product.nafdacNo ? ` · ${drugRegLabel()} ${b.product.nafdacNo}` : ''}</Text>
-          {b.entries.length === 0 ? <Text style={styles.meta}>No movements yet.</Text> : b.entries.slice().reverse().map((e, i) => (
+          {b.entries.length === 0 ? <Text style={styles.meta}>{tr("No movements yet.")}</Text> : b.entries.slice().reverse().map((e, i) => (
             <View key={i} style={styles.entry}>
               <Text style={styles.entryTop}>{new Date(e.at).toLocaleString('en-GB')} · {LABEL[e.type] || e.type} <Text style={{ color: e.change < 0 ? '#B91C1C' : '#065F46' }}>{e.change > 0 ? '+' : ''}{e.change}</Text> → bal {e.balance}</Text>
               <Text style={styles.entrySub}>{[e.patient && `Patient: ${e.patient}`, e.client && `Owner: ${e.client}`, e.by && `By: ${e.by}`, e.reason].filter(Boolean).join(' · ')}</Text>

@@ -56,7 +56,7 @@ const en = {
   },
   methods: { cash: 'cash', transfer: 'transfer', card: 'card', wallet: 'wallet', credit: 'credit' },
   practice: {
-    title: 'Practice Records', unlimited: '✨ Unlimited patients', patients: '{{count}} / {{limit}} patients',
+    title: 'Practice Records', unlimited: 'Unlimited patients', patients: '{{count}} / {{limit}} patients',
     daysRemaining: '{{count}} days remaining', freeLimitReached: 'Free limit reached — tap to upgrade',
     seePlans: 'Tap to see Practice Records plans', dueSoon: '{{count}} items due in the next 14 days',
     clients: 'Clients', addClient: '+ Add Client', searchClients: 'Search clients…',

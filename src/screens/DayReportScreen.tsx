@@ -12,6 +12,7 @@
  * Each calendar day stands alone (no bleed across midnight) and a closed day is
  * stamped with who closed it and when.
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -50,6 +51,7 @@ interface MonthData { ym: string; totals: { salesCount: number; net: number; pro
 interface Props { navigation: any; }
 
 export default function DayReportScreen({ navigation }: Props) {
+  const tr = useTr();
   const [tab, setTab] = useState<'day' | 'month'>('day');
   const [date, setDate] = useState(todayStr());
   const [ym, setYm] = useState(monthStr());
@@ -69,7 +71,7 @@ export default function DayReportScreen({ navigation }: Props) {
     try {
       const res = await businessFetch(`/api/v1/business/reports/day?date=${d}`, { method: 'GET' });
       if (res.ok && res.body?.data) setDay(res.body.data);
-      else if (res.status === 403) showAlert('No permission', res.body?.message || 'Ask the owner for reports access.');
+      else if (res.status === 403) showAlert(tr("No permission"), res.body?.message || 'Ask the owner for reports access.');
     } finally { setLoading(false); }
   }, []);
 
@@ -88,12 +90,12 @@ export default function DayReportScreen({ navigation }: Props) {
   const exportDayCsv = async () => {
     const res = await businessFetch(`/api/v1/business/reports/day.csv?date=${date}`, { method: 'GET' });
     if (res.ok && typeof res.body === 'string') await downloadCsv(`sales-${date}.csv`, res.body);
-    else showAlert('Export failed', 'Could not export this day.');
+    else showAlert(tr("Export failed"), tr("Could not export this day."));
   };
   const exportMonthCsv = async () => {
     const res = await businessFetch(`/api/v1/business/reports/month.csv?ym=${ym}`, { method: 'GET' });
     if (res.ok && typeof res.body === 'string') await downloadCsv(`monthly-${ym}.csv`, res.body);
-    else showAlert('Export failed', 'Could not export this month.');
+    else showAlert(tr("Export failed"), tr("Could not export this month."));
   };
 
   const expectedCash = (Number(openingFloat) || 0) + (day?.byMethod?.cash || 0);
@@ -113,10 +115,10 @@ export default function DayReportScreen({ navigation }: Props) {
       });
       if (res.ok && res.body?.data) {
         setCloseOpen(false); setOpeningFloat(''); setCountedCash(''); setNote('');
-        showAlert('Day closed', `${date} signed off. Net ${naira(res.body.data.net)}.`);
+        showAlert(tr("Day closed"), `${date} signed off. Net ${naira(res.body.data.net)}.`);
         loadDay(date);
       } else {
-        showAlert('Error', res.body?.message || 'Could not close the day.');
+        showAlert(tr("Error"), res.body?.message || 'Could not close the day.');
       }
     } finally { setClosing(false); }
   };
@@ -124,10 +126,10 @@ export default function DayReportScreen({ navigation }: Props) {
   const Segmented = () => (
     <View style={styles.seg}>
       <TouchableOpacity style={[styles.segBtn, tab === 'day' && styles.segOn]} onPress={() => setTab('day')}>
-        <Text style={[styles.segText, tab === 'day' && styles.segTextOn]}>Day</Text>
+        <Text style={[styles.segText, tab === 'day' && styles.segTextOn]}>{tr("Day")}</Text>
       </TouchableOpacity>
       <TouchableOpacity style={[styles.segBtn, tab === 'month' && styles.segOn]} onPress={() => setTab('month')}>
-        <Text style={[styles.segText, tab === 'month' && styles.segTextOn]}>Month</Text>
+        <Text style={[styles.segText, tab === 'month' && styles.segTextOn]}>{tr("Month")}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -177,7 +179,7 @@ export default function DayReportScreen({ navigation }: Props) {
 
               {day.byStaff.length > 0 && (
                 <>
-                  <Text style={styles.section}>By rep</Text>
+                  <Text style={styles.section}>{tr("By rep")}</Text>
                   {day.byStaff.map((s) => (
                     <View key={s.staffName} style={styles.row}>
                       <Text style={styles.rowName}>{s.staffName}</Text>
@@ -187,8 +189,8 @@ export default function DayReportScreen({ navigation }: Props) {
                 </>
               )}
 
-              <Text style={styles.section}>Transactions</Text>
-              {day.sales.length === 0 && <Text style={styles.empty}>No sales this day.</Text>}
+              <Text style={styles.section}>{tr("Transactions")}</Text>
+              {day.sales.length === 0 && <Text style={styles.empty}>{tr("No sales this day.")}</Text>}
               {day.sales.map((s) => (
                 <TouchableOpacity key={s._id} style={styles.saleRow} onPress={() => navigation.navigate('Receipt', { saleId: s._id })}>
                   <View style={{ flex: 1 }}>
@@ -201,7 +203,7 @@ export default function DayReportScreen({ navigation }: Props) {
               ))}
 
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.btnGhost} onPress={exportDayCsv}><Text style={styles.btnGhostText}>Export CSV</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btnGhost} onPress={exportDayCsv}><Text style={styles.btnGhostText}>{tr("Export CSV")}</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.btnPrimary} onPress={() => setCloseOpen(true)}>
                   <Text style={styles.btnPrimaryText}>{day.closed ? 'Re-close Day' : 'Close Day'}</Text>
                 </TouchableOpacity>
@@ -224,8 +226,8 @@ export default function DayReportScreen({ navigation }: Props) {
                 <Text style={styles.statSub}>{month.totals.salesCount} sales · {naira(month.totals.profit)} profit this month</Text>
               </View>
 
-              <Text style={styles.section}>Day by day</Text>
-              {month.days.length === 0 && <Text style={styles.empty}>No sales this month.</Text>}
+              <Text style={styles.section}>{tr("Day by day")}</Text>
+              {month.days.length === 0 && <Text style={styles.empty}>{tr("No sales this month.")}</Text>}
               {month.days.map((d) => (
                 <TouchableOpacity key={d.dateStr} style={styles.saleRow} onPress={() => { setDate(d.dateStr); setTab('day'); }}>
                   <View style={{ flex: 1 }}>
@@ -236,12 +238,12 @@ export default function DayReportScreen({ navigation }: Props) {
                     <Text style={[styles.tag, d.close.variance === 0 ? styles.tagOk : styles.tagWarn]}>
                       {d.close.variance === 0 ? '✓ closed' : (d.close.variance > 0 ? `+${naira(d.close.variance)}` : `-${naira(-d.close.variance)}`)}
                     </Text>
-                  ) : <Text style={styles.tagOpen}>open</Text>}
+                  ) : <Text style={styles.tagOpen}>{tr("open")}</Text>}
                 </TouchableOpacity>
               ))}
 
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.btnGhost} onPress={exportMonthCsv}><Text style={styles.btnGhostText}>Export monthly CSV</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btnGhost} onPress={exportMonthCsv}><Text style={styles.btnGhostText}>{tr("Export monthly CSV")}</Text></TouchableOpacity>
               </View>
             </>
           )}
@@ -259,25 +261,25 @@ export default function DayReportScreen({ navigation }: Props) {
             <TextInput style={styles.input} value={openingFloat} onChangeText={setOpeningFloat} keyboardType="numeric" placeholder="0" placeholderTextColor="#9CA3AF" />
 
             <Text style={styles.fieldLabel}>Cash counted in drawer ({getCurrencySymbol()})</Text>
-            <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="numeric" placeholder="Count the cash" placeholderTextColor="#9CA3AF" />
+            <TextInput style={styles.input} value={countedCash} onChangeText={setCountedCash} keyboardType="numeric" placeholder={tr("Count the cash")} placeholderTextColor="#9CA3AF" />
 
-            <View style={styles.reconRow}><Text style={styles.reconLbl}>Expected cash</Text><Text style={styles.reconVal}>{naira(expectedCash)}</Text></View>
+            <View style={styles.reconRow}><Text style={styles.reconLbl}>{tr("Expected cash")}</Text><Text style={styles.reconVal}>{naira(expectedCash)}</Text></View>
             {variancePreview !== null && (
               <View style={styles.reconRow}>
-                <Text style={styles.reconLbl}>Variance</Text>
+                <Text style={styles.reconLbl}>{tr("Variance")}</Text>
                 <Text style={[styles.reconVal, variancePreview === 0 ? styles.ok : styles.warn]}>
                   {variancePreview === 0 ? 'Balanced ✓' : (variancePreview > 0 ? `Over ${naira(variancePreview)}` : `Short ${naira(-variancePreview)}`)}
                 </Text>
               </View>
             )}
 
-            <Text style={styles.fieldLabel}>Note (optional)</Text>
-            <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="e.g. 50 taken for fuel" placeholderTextColor="#9CA3AF" />
+            <Text style={styles.fieldLabel}>{tr("Note (optional)")}</Text>
+            <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder={tr("e.g. 50 taken for fuel")} placeholderTextColor="#9CA3AF" />
 
             <TouchableOpacity style={styles.btnPrimaryWide} onPress={submitClose} disabled={closing}>
-              {closing ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>Sign off & Close</Text>}
+              {closing ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnPrimaryText}>{tr("Sign off & Close")}</Text>}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} onPress={() => setCloseOpen(false)}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancel} onPress={() => setCloseOpen(false)}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>

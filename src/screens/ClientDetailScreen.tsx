@@ -6,6 +6,8 @@
  * and the list of their patients.
  */
 
+import { staffCan } from '../utils/businessSession';
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -44,6 +46,7 @@ interface Props { route: any; navigation: any; }
 const TEAL = '#0D9488';
 
 export default function ClientDetailScreen({ route, navigation }: Props) {
+  const tr = useTr();
   const clientId: string = route?.params?.clientId;
   const [client, setClient] = useState<Client | null>(route?.params?.client ?? null);
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -75,7 +78,7 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
       const res = await businessFetch(`/api/v1/practice/patients?clientId=${clientId}`, { method: 'GET' });
       if (res.ok && res.body?.data) setPatients(res.body.data);
     } catch {
-      showAlert('Error', 'Could not load patients. Pull to refresh.');
+      showAlert(tr("Error"), tr("Could not load patients. Pull to refresh."));
     } finally {
       setLoading(false);
     }
@@ -92,8 +95,8 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
   };
 
   const submitEdit = async () => {
-    if (!eName.trim()) { showAlert('Name required', 'Enter the client\'s name.'); return; }
-    if (eReminders && !eEmail.trim()) { showAlert('Email needed', 'Add an email address to enable reminders.'); return; }
+    if (!eName.trim()) { showAlert(tr("Name required"), 'Enter the client\'s name.'); return; }
+    if (eReminders && !eEmail.trim()) { showAlert(tr("Email needed"), tr("Add an email address to enable reminders.")); return; }
     setSaving(true);
     try {
       const res = await businessFetch(`/api/v1/practice/clients/${clientId}`, {
@@ -104,10 +107,10 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
         setClient(res.body.data);
         setEditOpen(false);
       } else {
-        showAlert('Error', res.body?.message || 'Could not update client.');
+        showAlert(tr("Error"), res.body?.message || 'Could not update client.');
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     } finally {
       setSaving(false);
     }
@@ -118,8 +121,8 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
       'Delete Client?',
       `Remove ${client?.name}? You'll need to delete their patients first if they have any on file.`,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: doDelete },
+        { text: tr("Cancel"), style: 'cancel' },
+        { text: tr("Delete"), style: 'destructive', onPress: doDelete },
       ],
     );
   };
@@ -130,10 +133,10 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
       if (res.ok && res.body?.success) {
         navigation.goBack();
       } else {
-        showAlert('Error', res.body?.message || 'Could not delete client.');
+        showAlert(tr("Error"), res.body?.message || 'Could not delete client.');
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     }
   };
 
@@ -144,7 +147,7 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
   };
 
   const submitAddPatient = async () => {
-    if (!pName.trim()) { showAlert('Name required', 'Enter the patient\'s name.'); return; }
+    if (!pName.trim()) { showAlert(tr("Name required"), 'Enter the patient\'s name.'); return; }
     setAddingPatient(true);
     try {
       const res = await businessFetch('/api/v1/practice/patients', {
@@ -165,15 +168,15 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
           'Free Limit Reached',
           res.body?.message || 'Upgrade Practice Records to add more patients.',
           [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Upgrade', onPress: () => navigation.navigate('PracticeUpgrade') },
+            { text: tr("Not now"), style: 'cancel' },
+            { text: tr("Upgrade"), onPress: () => navigation.navigate('PracticeUpgrade') },
           ],
         );
       } else {
-        showAlert('Error', res.body?.message || 'Could not add patient.');
+        showAlert(tr("Error"), res.body?.message || 'Could not add patient.');
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     } finally {
       setAddingPatient(false);
     }
@@ -193,7 +196,7 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
           <View style={styles.card}>
             <View style={styles.rowBetween}>
               <Text style={styles.clientName}>{client.name}</Text>
-              <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
+              {staffCan('reception') ? <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>{tr("Edit")}</Text></TouchableOpacity> : null}
             </View>
             {client.phone ? <Text style={styles.infoLine}>{client.phone}</Text> : null}
             {client.email ? <Text style={styles.infoLine}>{client.email}</Text> : null}
@@ -201,20 +204,20 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
             {client.notes ? <Text style={styles.notes}>{client.notes}</Text> : null}
             <View style={styles.reminderBadge}>
               <Text style={styles.reminderBadgeText}>
-                {client.emailRemindersEnabled ? 'Reminder emails ON for this client' : 'Reminder emails OFF for this client'}
+                {client.emailRemindersEnabled ? tr('Reminder emails ON for this client') : tr('Reminder emails OFF for this client')}
               </Text>
             </View>
             <TouchableOpacity style={styles.statementBtn} onPress={() => navigation.navigate('Statement', { clientId })}>
-              <Text style={styles.statementText}>Monthly statement</Text>
+              <Text style={styles.statementText}>{tr("Monthly statement")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Client</Text></TouchableOpacity>
+            {staffCan('reception') ? <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>{tr("Delete Client")}</Text></TouchableOpacity> : null}
           </View>
 
           <View style={styles.rowBetween}>
-            <Text style={styles.sectionTitle}>Patients</Text>
-            <TouchableOpacity style={styles.addBtn} onPress={openAddPatient}>
-              <Text style={styles.addBtnText}>+ Add Patient</Text>
-            </TouchableOpacity>
+            <Text style={styles.sectionTitle}>{tr("Patients")}</Text>
+            {staffCan('reception') ? <TouchableOpacity style={styles.addBtn} onPress={openAddPatient}>
+              <Text style={styles.addBtnText}>{tr("+ Add Patient")}</Text>
+            </TouchableOpacity> : null}
           </View>
           {loading && <ActivityIndicator color={TEAL} style={{ marginVertical: 12 }} />}
         </>
@@ -234,32 +237,32 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
           <Text style={styles.patientArrow}>›</Text>
         </TouchableOpacity>
       )}
-      ListEmptyComponent={!loading ? <Text style={styles.empty}>No patients yet for this client.</Text> : null}
+      ListEmptyComponent={!loading ? <Text style={styles.empty}>{tr("No patients yet for this client.")}</Text> : null}
     />
 
     {/* Edit client modal */}
     <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
       <View style={styles.modalOverlay}>
         <View style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Edit Client</Text>
-          <TextInput style={styles.input} placeholder="Client name" value={eName} onChangeText={setEName} />
-          <TextInput style={styles.input} placeholder="Phone" keyboardType="phone-pad" value={ePhone} onChangeText={setEPhone} />
-          <TextInput style={styles.input} placeholder="Email" keyboardType="email-address" autoCapitalize="none" value={eEmail} onChangeText={setEEmail} />
-          <TextInput style={styles.input} placeholder="Address" value={eAddress} onChangeText={setEAddress} />
-          <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={eNotes} onChangeText={setENotes} />
+          <Text style={styles.modalTitle}>{tr("Edit Client")}</Text>
+          <TextInput style={styles.input} placeholder={tr("Client name")} value={eName} onChangeText={setEName} />
+          <TextInput style={styles.input} placeholder={tr("Phone")} keyboardType="phone-pad" value={ePhone} onChangeText={setEPhone} />
+          <TextInput style={styles.input} placeholder={tr("Email")} keyboardType="email-address" autoCapitalize="none" value={eEmail} onChangeText={setEEmail} />
+          <TextInput style={styles.input} placeholder={tr("Address")} value={eAddress} onChangeText={setEAddress} />
+          <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder={tr("Notes")} multiline value={eNotes} onChangeText={setENotes} />
           <View style={styles.reminderRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.reminderLabel}>Send this client reminder emails?</Text>
-              <Text style={styles.reminderSub}>Only if you have their consent.</Text>
+              <Text style={styles.reminderLabel}>{tr("Send this client reminder emails?")}</Text>
+              <Text style={styles.reminderSub}>{tr("Only if you have their consent.")}</Text>
             </View>
             <Switch value={eReminders} onValueChange={setEReminders} trackColor={{ true: TEAL }} />
           </View>
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditOpen(false)}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{tr("Cancel")}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} disabled={saving} onPress={submitEdit}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>{tr("Save")}</Text>}
             </TouchableOpacity>
           </View>
         </View>
@@ -270,28 +273,28 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
     <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
       <View style={styles.modalOverlay}>
         <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled">
-          <Text style={styles.modalTitle}>Add Patient</Text>
-          <TextInput style={styles.input} placeholder="Patient name (or flock / pen name)" value={pName} onChangeText={setPName} />
-          <Dropdown label="Species" value={pSpecies} onChange={(v) => { setPSpecies(v); setPBreed(''); }} options={SPECIES} placeholder="Pick species" />
-          <Dropdown label="Breed" value={pBreed} onChange={setPBreed} options={breedsFor(pSpecies)} placeholder="Pick breed" />
-          <Dropdown label="Sex" value={pSex} onChange={setPSex} options={SEX} allowFreeText={false} />
+          <Text style={styles.modalTitle}>{tr("Add Patient")}</Text>
+          <TextInput style={styles.input} placeholder={tr("Patient name (or flock / pen name)")} value={pName} onChangeText={setPName} />
+          <Dropdown label={tr("Species")} value={pSpecies} onChange={(v) => { setPSpecies(v); setPBreed(''); }} options={SPECIES} placeholder={tr("Pick species")} />
+          <Dropdown label={tr("Breed")} value={pBreed} onChange={setPBreed} options={breedsFor(pSpecies)} placeholder={tr("Pick breed")} />
+          <Dropdown label={tr("Sex")} value={pSex} onChange={setPSex} options={SEX} allowFreeText={false} />
           {GROUP_SPECIES.includes(pSpecies) ? (
-            <TextInput style={styles.input} placeholder="How many in the flock / herd / pond? (blank = one animal)" keyboardType="number-pad" value={pCount} onChangeText={setPCount} />
+            <TextInput style={styles.input} placeholder={tr("How many in the flock / herd / pond? (blank = one animal)")} keyboardType="number-pad" value={pCount} onChangeText={setPCount} />
           ) : null}
-          <Text style={styles.ageLabel}>Age (approximate is fine)</Text>
+          <Text style={styles.ageLabel}>{tr("Age (approximate is fine)")}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Years" keyboardType="number-pad" value={pAgeY} onChangeText={setPAgeY} />
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Months" keyboardType="number-pad" value={pAgeM} onChangeText={setPAgeM} />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("Years")} keyboardType="number-pad" value={pAgeY} onChangeText={setPAgeY} />
+            <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("Months")} keyboardType="number-pad" value={pAgeM} onChangeText={setPAgeM} />
           </View>
-          <TextInput style={styles.input} placeholder="…or exact date of birth (YYYY-MM-DD)" value={pDob} onChangeText={setPDob} />
-          <TextInput style={styles.input} placeholder="Weight (kg, optional)" keyboardType="decimal-pad" value={pWeight} onChangeText={setPWeight} />
-          <TextInput style={styles.input} placeholder="Allergies / alerts (optional)" value={pAllergies} onChangeText={setPAllergies} />
+          <TextInput style={styles.input} placeholder={tr("…or exact date of birth (YYYY-MM-DD)")} value={pDob} onChangeText={setPDob} />
+          <TextInput style={styles.input} placeholder={tr("Weight (kg, optional)")} keyboardType="decimal-pad" value={pWeight} onChangeText={setPWeight} />
+          <TextInput style={styles.input} placeholder={tr("Allergies / alerts (optional)")} value={pAllergies} onChangeText={setPAllergies} />
           <View style={styles.modalActions}>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setAddOpen(false)}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              <Text style={styles.cancelBtnText}>{tr("Cancel")}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} disabled={addingPatient} onPress={submitAddPatient}>
-              {addingPatient ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Add Patient</Text>}
+              {addingPatient ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>{tr("Add Patient")}</Text>}
             </TouchableOpacity>
           </View>
         </ScrollView>

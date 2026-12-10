@@ -8,6 +8,7 @@
  * Status read from GET /api/v1/practice/status.
  */
 
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -34,6 +35,7 @@ interface Status {
 interface Props { navigation: any; }
 
 export default function PracticeUpgradeScreen({ navigation }: Props) {
+  const tr = useTr();
   const [loading,  setLoading]  = useState(true);
   const [paying,   setPaying]   = useState<number | null>(null);
   const [packages, setPackages] = useState<Package[]>([]);
@@ -53,7 +55,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
       }
       if (statusRes.ok && statusRes.body?.data) setStatus(statusRes.body.data);
     } catch {
-      showAlert('Error', 'Could not load Practice Records pricing. Please try again.');
+      showAlert(tr("Error"), tr("Could not load Practice Records pricing. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -63,7 +65,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
 
   const onSuccess = useCallback(async (reference: string) => {
     await load();
-    showAlert('Unlocked!', `Payment confirmed (Ref: ${reference}). Your Clinic plan is now active in Practice Records.`);
+    showAlert(tr("Unlocked!"), `Payment confirmed (Ref: ${reference}). Your Clinic plan is now active in Practice Records.`);
   }, [load]);
 
   const onCancel = useCallback(() => {}, []);
@@ -89,11 +91,11 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
         setPaying(null);
         openPaystackWebView(authorization_url, reference, amount);
       } else {
-        showAlert('Error', res.body?.message || 'Could not start payment.');
+        showAlert(tr("Error"), res.body?.message || 'Could not start payment.');
         setPaying(null);
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
       setPaying(null);
     }
   };
@@ -104,7 +106,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.hero}>Practice Records</Text>
+      <Text style={styles.hero}>{tr("Practice Records")}</Text>
       <Text style={styles.sub}>
         Run your practice from the app — clients, patients, treatment history, vaccination schedules, and automatic reminders.
       </Text>
@@ -117,7 +119,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
           {status.addonActive ? (
             <Text style={styles.statusText}>{status.daysRemaining} day{status.daysRemaining === 1 ? '' : 's'} remaining. Buy again to extend.</Text>
           ) : status.atLimit ? (
-            <Text style={styles.statusText}>You've reached the free limit — upgrade below to add more patients.</Text>
+            <Text style={styles.statusText}>{tr("You've reached the free limit — upgrade below to add more patients.")}</Text>
           ) : (
             <Text style={styles.statusText}>{status.freePatientLimit - status.patientCount} free patient slot{status.freePatientLimit - status.patientCount === 1 ? '' : 's'} left.</Text>
           )}

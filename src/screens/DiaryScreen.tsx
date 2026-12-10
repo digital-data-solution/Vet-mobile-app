@@ -4,6 +4,7 @@
  * farm visits; follow-ups due that day appear too. Tap a status to move a
  * booking along (booked → arrived → done, or no-show / cancelled).
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -36,6 +37,7 @@ const hhmm = (d: string) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-d
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export default function DiaryScreen({ navigation }: { navigation: any }) {
+  const tr = useTr();
   const [day, setDay] = useState(dayStart(new Date()));
   const [appts, setAppts] = useState<Appt[]>([]);
   const [followUps, setFollowUps] = useState<any[]>([]);
@@ -86,10 +88,10 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
 
   const save = async () => {
     const m = fTime.match(/^(\d{1,2}):(\d{2})$/);
-    if (!m || +m[1] > 23 || +m[2] > 59) { showAlert('Time', 'Enter the time as HH:MM, e.g. 14:30.'); return; }
+    if (!m || +m[1] > 23 || +m[2] > 59) { showAlert(tr("Time"), tr("Enter the time as HH:MM, e.g. 14:30.")); return; }
     const start = new Date(day); start.setHours(+m[1], +m[2], 0, 0);
     const picked = patients.find((p) => patientLabel(p) === fPatient);
-    if (!picked && !fName.trim()) { showAlert('Who is coming?', 'Pick a patient or type the owner’s name.'); return; }
+    if (!picked && !fName.trim()) { showAlert(tr("Who is coming?"), tr("Pick a patient or type the owner’s name.")); return; }
     setSaving(true);
     try {
       const body = {
@@ -102,20 +104,20 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
         ? await businessFetch(`/api/v1/practice/appointments/${editing._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         : await businessFetch('/api/v1/practice/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (r.ok && r.body?.success) { setOpen(false); load(); }
-      else showAlert('Could not save', r.body?.message || 'Please try again.');
+      else showAlert(tr("Could not save"), r.body?.message || 'Please try again.');
     } finally { setSaving(false); }
   };
 
   const setStatus = async (a: Appt, status: string) => {
     const r = await businessFetch(`/api/v1/practice/appointments/${a._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
     if (r.ok) setAppts((xs) => xs.map((x) => (x._id === a._id ? { ...x, status } : x)));
-    else showAlert('Error', r.body?.message || 'Could not update.');
+    else showAlert(tr("Error"), r.body?.message || 'Could not update.');
   };
-  const remove = (a: Appt) => showAlert('Delete booking?', 'Remove this appointment?', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: async () => {
+  const remove = (a: Appt) => showAlert(tr("Delete booking?"), tr("Remove this appointment?"), [
+    { text: tr("Cancel"), style: 'cancel' },
+    { text: tr("Delete"), style: 'destructive', onPress: async () => {
       const r = await businessFetch(`/api/v1/practice/appointments/${a._id}`, { method: 'DELETE' });
-      if (r.ok) load(); else showAlert('Error', r.body?.message || 'Could not delete.');
+      if (r.ok) load(); else showAlert(tr("Error"), r.body?.message || 'Could not delete.');
     } },
   ]);
   const confirmOnWhatsApp = (a: Appt) => {
@@ -136,19 +138,19 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
         <TouchableOpacity onPress={() => shift(-1)}><Text style={styles.arrow}>‹</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setDay(dayStart(new Date()))}>
           <Text style={styles.dayText}>{day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-          {!isToday ? <Text style={styles.todayLink}>Back to today</Text> : <Text style={styles.todayLink}>Today</Text>}
+          {!isToday ? <Text style={styles.todayLink}>{tr("Back to today")}</Text> : <Text style={styles.todayLink}>{tr("Today")}</Text>}
         </TouchableOpacity>
         <TouchableOpacity onPress={() => shift(1)}><Text style={styles.arrow}>›</Text></TouchableOpacity>
       </View>
       <View style={styles.topActions}>
-        <TouchableOpacity style={styles.primary} onPress={() => openNew(false)}><Text style={styles.primaryText}>+ Book</Text></TouchableOpacity>
-        {isToday ? <TouchableOpacity style={styles.secondary} onPress={() => openNew(true)}><Text style={styles.secondaryText}>+ Walk-in now</Text></TouchableOpacity> : null}
+        <TouchableOpacity style={styles.primary} onPress={() => openNew(false)}><Text style={styles.primaryText}>{tr("+ Book")}</Text></TouchableOpacity>
+        {isToday ? <TouchableOpacity style={styles.secondary} onPress={() => openNew(true)}><Text style={styles.secondaryText}>{tr("+ Walk-in now")}</Text></TouchableOpacity> : null}
       </View>
-      {appts.length ? <Text style={styles.summary}>{appts.length} booked · {counts.done || 0} done · {counts.no_show || 0} no-show</Text> : null}
+      {appts.length ? <Text style={styles.summary}>{tr('{a} booked · {b} done · {c} no-show', { a: appts.length, b: counts.done || 0, c: counts.no_show || 0 })}</Text> : null}
 
       {loading ? <ActivityIndicator color={TEAL} style={{ marginTop: 30 }} /> : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
-          {!appts.length && !followUps.length ? <Text style={styles.empty}>Nothing booked for this day.</Text> : null}
+          {!appts.length && !followUps.length ? <Text style={styles.empty}>{tr("Nothing booked for this day.")}</Text> : null}
           {appts.map((a) => (
             <View key={a._id} style={[styles.card, { borderLeftColor: STATUS_COLOR[a.status] || TEAL }]}>
               <View style={styles.rowBetween}>
@@ -165,15 +167,15 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
                 ))}
               </View>
               <View style={styles.statusRow}>
-                {a.phone ? <TouchableOpacity style={[styles.mini, { borderColor: '#25D366' }]} onPress={() => confirmOnWhatsApp(a)}><Text style={[styles.miniText, { color: '#128C7E' }]}>WhatsApp confirm</Text></TouchableOpacity> : null}
-                {a.address ? <TouchableOpacity style={styles.mini} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address!)}`)}><Text style={styles.miniText}>Map</Text></TouchableOpacity> : null}
-                {a.patient?._id ? <TouchableOpacity style={styles.mini} onPress={() => navigation.navigate('PatientDetail', { patientId: a.patient!._id })}><Text style={styles.miniText}>Open patient</Text></TouchableOpacity> : null}
-                <TouchableOpacity style={styles.mini} onPress={() => openEdit(a)}><Text style={styles.miniText}>Edit</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => remove(a)}><Text style={styles.del}>Delete</Text></TouchableOpacity>
+                {a.phone ? <TouchableOpacity style={[styles.mini, { borderColor: '#25D366' }]} onPress={() => confirmOnWhatsApp(a)}><Text style={[styles.miniText, { color: '#128C7E' }]}>{tr("WhatsApp confirm")}</Text></TouchableOpacity> : null}
+                {a.address ? <TouchableOpacity style={styles.mini} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address!)}`)}><Text style={styles.miniText}>{tr("Map")}</Text></TouchableOpacity> : null}
+                {a.patient?._id ? <TouchableOpacity style={styles.mini} onPress={() => navigation.navigate('PatientDetail', { patientId: a.patient!._id })}><Text style={styles.miniText}>{tr("Open patient")}</Text></TouchableOpacity> : null}
+                <TouchableOpacity style={styles.mini} onPress={() => openEdit(a)}><Text style={styles.miniText}>{tr("Edit")}</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => remove(a)}><Text style={styles.del}>{tr("Delete")}</Text></TouchableOpacity>
               </View>
             </View>
           ))}
-          {followUps.length ? <Text style={styles.section}>Follow-ups due this day</Text> : null}
+          {followUps.length ? <Text style={styles.section}>{tr("Follow-ups due this day")}</Text> : null}
           {followUps.map((f) => (
             <TouchableOpacity key={f._id} style={styles.fuCard} onPress={() => f.patient?._id && navigation.navigate('PatientDetail', { patientId: f.patient._id })}>
               <Text style={styles.title}>{f.patient?.name || 'Patient'}{f.reason ? ` — ${f.reason}` : ''}</Text>
@@ -187,17 +189,17 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
         <View style={styles.overlay}>
           <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled">
             <Text style={styles.sheetTitle}>{editing ? 'Edit booking' : fWalkIn ? 'Walk-in' : 'New booking'} · {day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Text>
-            <Dropdown label="Existing patient (optional)" value={fPatient} onChange={setFPatient} options={patientOptions} allowFreeText={false} placeholder="Search patients" />
+            <Dropdown label={tr("Existing patient (optional)")} value={fPatient} onChange={setFPatient} options={patientOptions} allowFreeText={false} placeholder={tr("Search patients")} />
             {!patients.find((p) => patientLabel(p) === fPatient) ? (
               <>
-                <TextInput style={styles.input} placeholder="Owner / farm name" value={fName} onChangeText={setFName} />
-                <TextInput style={styles.input} placeholder="Phone (for WhatsApp)" keyboardType="phone-pad" value={fPhone} onChangeText={setFPhone} />
-                <TextInput style={styles.input} placeholder="Pet / animals (e.g. Rex, 200 layers)" value={fPet} onChangeText={setFPet} />
+                <TextInput style={styles.input} placeholder={tr("Owner / farm name")} value={fName} onChangeText={setFName} />
+                <TextInput style={styles.input} placeholder={tr("Phone (for WhatsApp)")} keyboardType="phone-pad" value={fPhone} onChangeText={setFPhone} />
+                <TextInput style={styles.input} placeholder={tr("Pet / animals (e.g. Rex, 200 layers)")} value={fPet} onChangeText={setFPet} />
               </>
             ) : null}
             <View style={styles.row2}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="HH:MM" value={fTime} onChangeText={setFTime} />
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Minutes" keyboardType="number-pad" value={fDur} onChangeText={setFDur} />
+              <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("HH:MM")} value={fTime} onChangeText={setFTime} />
+              <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("Minutes")} keyboardType="number-pad" value={fDur} onChangeText={setFDur} />
             </View>
             <View style={styles.chips}>
               {TYPES.map(([k, l]) => (
@@ -206,20 +208,20 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
               ))}
             </View>
-            <TextInput style={styles.input} placeholder="Reason (e.g. vaccination, limping)" value={fReason} onChangeText={setFReason} />
+            <TextInput style={styles.input} placeholder={tr("Reason (e.g. vaccination, limping)")} value={fReason} onChangeText={setFReason} />
             {fType === 'house_call' || fType === 'farm_visit' ? (
               <>
-                <TextInput style={styles.input} placeholder="Address / landmark" value={fAddress} onChangeText={setFAddress} />
+                <TextInput style={styles.input} placeholder={tr("Address / landmark")} value={fAddress} onChangeText={setFAddress} />
                 <View style={styles.row2}>
-                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Distance (km)" keyboardType="decimal-pad" value={fKm} onChangeText={setFKm} />
-                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Call-out fee" keyboardType="decimal-pad" value={fFee} onChangeText={setFFee} />
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("Distance (km)")} keyboardType="decimal-pad" value={fKm} onChangeText={setFKm} />
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder={tr("Call-out fee")} keyboardType="decimal-pad" value={fFee} onChangeText={setFFee} />
                 </View>
               </>
             ) : null}
             <View style={styles.row2}>
-              <TouchableOpacity style={styles.cancel} onPress={() => setOpen(false)}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.cancel} onPress={() => setOpen(false)}><Text style={styles.cancelText}>{tr("Cancel")}</Text></TouchableOpacity>
               <TouchableOpacity style={styles.ok} onPress={save} disabled={saving}>
-                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.okText}>Save</Text>}
+                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.okText}>{tr("Save")}</Text>}
               </TouchableOpacity>
             </View>
           </ScrollView>

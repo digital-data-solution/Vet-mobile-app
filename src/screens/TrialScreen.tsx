@@ -8,8 +8,10 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { apiFetch } from '../api/client';
 import { setStaffSession } from '../utils/businessSession';
+import { useTr } from '../i18n/tr';
 
 export default function TrialScreen({ route }: any) {
+  const tr = useTr();
   const code = String(route?.params?.code || '');
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -39,16 +41,16 @@ export default function TrialScreen({ route }: any) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>Xpress Vet · Business Suite</Text>
+      <Text style={styles.title}>{tr("Xpress Vet · Business Suite")}</Text>
       {error ? (
         <>
           <Text style={styles.err}>{error}</Text>
-          <TouchableOpacity style={styles.btn} onPress={() => setTries((n) => n + 1)}><Text style={styles.btnText}>Try again</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.btn} onPress={() => setTries((n) => n + 1)}><Text style={styles.btnText}>{tr("Try again")}</Text></TouchableOpacity>
         </>
       ) : (
         <>
           <ActivityIndicator size="large" color="#4338CA" />
-          <Text style={styles.sub}>Opening your free trial…</Text>
+          <Text style={styles.sub}>{tr("Opening your free trial…")}</Text>
         </>
       )}
     </View>

@@ -12,6 +12,7 @@ import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { storePaystackCallbacks } from '../utils/paystackCallbackStore';
 import { getCurrencySymbol } from '../utils/money';
+import { useTr } from '../i18n/tr';
 
 interface Package { days: number; price: number; label: string; }
 interface Tier {
@@ -30,6 +31,7 @@ interface Status {
 interface Props { navigation: any; route?: any; }
 
 export default function BusinessUpgradeScreen({ navigation, route }: Props) {
+  const tr = useTr();
   const seatsMode = route?.params?.seats === true;
   const [loading, setLoading]   = useState(true);
   const [paying, setPaying]     = useState<string | null>(null);
@@ -54,7 +56,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
       }
       if (statusRes.ok && statusRes.body?.data) setStatus(statusRes.body.data);
     } catch {
-      showAlert('Error', 'Could not load Business Suite pricing. Please try again.');
+      showAlert(tr("Error"), tr("Could not load Business Suite pricing. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -64,7 +66,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
 
   const onSuccess = useCallback(async (reference: string) => {
     await load();
-    showAlert('Unlocked!', `Payment confirmed (Ref: ${reference}). Your new plan is now active.`);
+    showAlert(tr("Unlocked!"), `Payment confirmed (Ref: ${reference}). Your new plan is now active.`);
   }, [load]);
 
   const openPaystackWebView = useCallback((authorization_url: string, reference: string, amount: number) => {
@@ -88,11 +90,11 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
         setPaying(null);
         openPaystackWebView(authorization_url, reference, amount);
       } else {
-        showAlert('Error', res.body?.message || 'Could not start payment.');
+        showAlert(tr("Error"), res.body?.message || 'Could not start payment.');
         setPaying(null);
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
       setPaying(null);
     }
   };
@@ -109,11 +111,11 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
         setBuyingSeats(false);
         openPaystackWebView(authorization_url, reference, amount);
       } else {
-        showAlert('Error', res.body?.message || 'Could not start seat payment.');
+        showAlert(tr("Error"), res.body?.message || 'Could not start seat payment.');
         setBuyingSeats(false);
       }
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
       setBuyingSeats(false);
     }
   };
@@ -131,14 +133,14 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
     const estimate = perSeat * seatQty;
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <Text style={styles.hero}>Add staff seats</Text>
+        <Text style={styles.hero}>{tr("Add staff seats")}</Text>
         <Text style={styles.sub}>
           Each staff member with their own login needs a seat. Buy extra seats to grow your team.
         </Text>
 
         {status && (
           <View style={styles.statusCard}>
-            <Text style={styles.statusTitle}>{used} of {included + paid} seats used</Text>
+            <Text style={styles.statusTitle}>{tr('{a} of {b} seats used', { a: used, b: included + paid })}</Text>
             <Text style={styles.statusText}>
               {included} included{paid > 0 ? ` + ${paid} extra` : ''}. Extra seats are ₦{perSeat.toLocaleString()} each per 30 days.
             </Text>
@@ -147,7 +149,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
 
         <View style={styles.pkgCard}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.pkgLabel}>How many seats?</Text>
+            <Text style={styles.pkgLabel}>{tr("How many seats?")}</Text>
             <Text style={styles.pkgDays}>₦{perSeat.toLocaleString()} per seat / 30 days</Text>
           </View>
           <View style={styles.stepper}>
@@ -174,7 +176,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.hero}>Business Suite</Text>
+      <Text style={styles.hero}>{tr("Business Suite")}</Text>
       <Text style={styles.sub}>
         Track your stock, record every sale, add your sales reps, and see exactly who moved what — your whole shop, in the app.
       </Text>
@@ -187,7 +189,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
           {status.addonActive ? (
             <Text style={styles.statusText}>{status.daysRemaining} day{status.daysRemaining === 1 ? '' : 's'} remaining. Buy again to extend.</Text>
           ) : status.atLimit ? (
-            <Text style={styles.statusText}>You've reached the free limit — choose a plan below.</Text>
+            <Text style={styles.statusText}>{tr("You've reached the free limit — choose a plan below.")}</Text>
           ) : (
             <Text style={styles.statusText}>{status.freeProductLimit - status.productCount} free product slot{status.freeProductLimit - status.productCount === 1 ? '' : 's'} left. Sales reps need an upgrade.</Text>
           )}
@@ -232,9 +234,9 @@ save ₦${saving.toLocaleString()}` : ''}</Text>
       })}
 
       <View style={styles.tierCard}>
-        <Text style={styles.pkgLabel}>Enterprise</Text>
-        <Text style={styles.pkgDays}>Chains and clinics with branches: unlimited patients, products and staff.</Text>
-        <Text style={styles.tierLimits}>Price by agreement. Message Xpress Vet on WhatsApp.</Text>
+        <Text style={styles.pkgLabel}>{tr("Enterprise")}</Text>
+        <Text style={styles.pkgDays}>{tr("Chains and clinics with branches: unlimited patients, products and staff.")}</Text>
+        <Text style={styles.tierLimits}>{tr("Price by agreement. Message Xpress Vet on WhatsApp.")}</Text>
       </View>
 
       {!isNaira && (

@@ -55,7 +55,7 @@ const zh = {
   },
   methods: { cash: '现金', transfer: '转账', card: '刷卡', wallet: '钱包', credit: '赊账' },
   practice: {
-    title: '诊所记录', unlimited: '✨ 无限患者', patients: '{{count}} / {{limit}} 位患者',
+    title: '诊所记录', unlimited: '无限患者', patients: '{{count}} / {{limit}} 位患者',
     daysRemaining: '剩余 {{count}} 天', freeLimitReached: '已达免费上限——点击升级',
     seePlans: '点击查看诊所记录套餐', dueSoon: '未来14天有 {{count}} 项到期',
     clients: '客户', addClient: '+ 添加客户', searchClients: '搜索客户…',

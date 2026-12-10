@@ -300,7 +300,7 @@ export const ECTOPARASITICIDES = ['Fipronil (Frontline)', 'Selamectin', 'Flurala
   'Flea/tick collar', 'Other'];
 
 export const PREVENTIVE_KINDS = [
-  { value: 'vaccination', label: '💉 Vaccine' },
-  { value: 'deworming', label: '🪱 Deworming' },
-  { value: 'ectoparasite', label: '🐜 Flea / Tick' },
+  { value: 'vaccination', label: 'Vaccine' },
+  { value: 'deworming', label: 'Deworming' },
+  { value: 'ectoparasite', label: 'Flea / Tick' },
 ] as const;

@@ -55,7 +55,7 @@ const pt = {
   },
   methods: { cash: 'dinheiro', transfer: 'transferência', card: 'cartão', wallet: 'carteira', credit: 'crédito' },
   practice: {
-    title: 'Registos de clínica', unlimited: '✨ Pacientes ilimitados', patients: '{{count}} / {{limit}} pacientes',
+    title: 'Registos de clínica', unlimited: 'Pacientes ilimitados', patients: '{{count}} / {{limit}} pacientes',
     daysRemaining: '{{count}} dias restantes', freeLimitReached: 'Limite gratuito atingido — toque para atualizar',
     seePlans: 'Toque para ver os planos', dueSoon: '{{count}} itens a vencer nos próximos 14 dias',
     clients: 'Clientes', addClient: '+ Adicionar cliente', searchClients: 'Pesquisar clientes…',

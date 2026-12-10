@@ -144,3 +144,15 @@ export function subscribeStaffSession(l: StaffListener): () => void {
   staffListeners.add(l);
   return () => staffListeners.delete(l);
 }
+
+/**
+ * Role check for screens. The owner (and a trial owner) can do everything; a
+ * staff member only sees the steps the owner switched on for them. The server
+ * enforces the same rules — this just hides buttons that would be refused.
+ */
+export function staffCan(perm: 'reception' | 'clinical' | 'lab' | 'sell' | 'viewReports' | 'manageInventory' | 'manageStaff' | 'owner'): boolean {
+  const s = staffSession?.staff as any;
+  if (!s || s.trial) return true;
+  if (perm === 'owner') return false;
+  return !!s.permissions?.[perm];
+}

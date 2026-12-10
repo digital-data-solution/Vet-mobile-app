@@ -6,6 +6,7 @@
  * (tap a client -> ClientDetailScreen -> patients -> PatientDetailScreen).
  */
 
+import { staffCan } from '../utils/businessSession';
 import { useTr } from '../i18n/tr';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useState } from 'react';
@@ -74,7 +75,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
       ]);
       if (statusRes.ok && statusRes.body?.data) setStatus(statusRes.body.data);
       else if (statusRes.status === 403) {
-        showAlert('Not Available', statusRes.body?.message || t('practice.vetsOnly'));
+        showAlert(tr("Not Available"), statusRes.body?.message || t('practice.vetsOnly'));
         navigation.goBack();
         return;
       }
@@ -100,12 +101,12 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
     if (!before.length) { setQueued([]); return; }
     const r = await syncVisits();
     setQueued(await pendingVisits());
-    if (r.uploaded) showAlert('Uploaded', `${r.uploaded} visit${r.uploaded === 1 ? '' : 's'} recorded offline ${r.uploaded === 1 ? 'is' : 'are'} now saved.`);
+    if (r.uploaded) showAlert(tr("Uploaded"), `${r.uploaded} visit${r.uploaded === 1 ? '' : 's'} recorded offline ${r.uploaded === 1 ? 'is' : 'are'} now saved.`);
   }, []);
   useFocusEffect(useCallback(() => { runSync(); }, [runSync]));
-  const discard = (v: QueuedVisit) => showAlert('Discard this visit?', `The offline visit for ${v.patientName} could not be uploaded (${v.lastError}). Discard it?`, [
-    { text: 'Keep', style: 'cancel' },
-    { text: 'Discard', style: 'destructive', onPress: async () => { await discardQueuedVisit(v.clientRef); setQueued(await pendingVisits()); } },
+  const discard = (v: QueuedVisit) => showAlert(tr("Discard this visit?"), `The offline visit for ${v.patientName} could not be uploaded (${v.lastError}). Discard it?`, [
+    { text: tr("Keep"), style: 'cancel' },
+    { text: tr("Discard"), style: 'destructive', onPress: async () => { await discardQueuedVisit(v.clientRef); setQueued(await pendingVisits()); } },
   ]);
 
   const onSearch = (text: string) => {
@@ -121,7 +122,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
   const submitAdd = async () => {
     if (!name.trim()) { showAlert(tr("Name required"), t('practice.nameRequired')); return; }
     if (remindersOn && !email.trim()) {
-      showAlert('Email needed', t('practice.emailNeeded'));
+      showAlert(tr("Email needed"), t('practice.emailNeeded'));
       return;
     }
     setSaving(true);
@@ -158,10 +159,10 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
       ListHeaderComponent={
         <>
           {/* Status */}
-          <TouchableOpacity style={styles.statusCard} onPress={() => navigation.navigate(status?.includedInBusinessSuite ? 'BusinessUpgrade' : 'PracticeUpgrade')} activeOpacity={0.85}>
+          {staffCan('owner') ? <TouchableOpacity style={styles.statusCard} onPress={() => navigation.navigate(status?.includedInBusinessSuite ? 'BusinessUpgrade' : 'PracticeUpgrade')} activeOpacity={0.85}>
             <View style={{ flex: 1 }}>
               <Text style={styles.statusTitle}>
-                {status?.planLabel ? `${status.planLabel}: ` : ''}
+                {status?.planLabel ? `${tr(status.planLabel)}: ` : ''}
                 {status?.maxPatients == null && status?.addonActive
                   ? t('practice.unlimited')
                   : t('practice.patients', { count: status?.patientCount ?? 0, limit: status?.maxPatients ?? status?.freePatientLimit ?? 5 })}
@@ -175,45 +176,45 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
               </Text>
             </View>
             <Text style={styles.statusArrow}>›</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> : null}
 
           {queued.length > 0 && (
             <View style={styles.queueCard}>
-              <Text style={styles.queueTitle}>{queued.length} visit{queued.length === 1 ? '' : 's'} saved on this phone, waiting to upload</Text>
+              <Text style={styles.queueTitle}>{tr('{n} visit(s) saved on this phone, waiting to upload', { n: queued.length })}</Text>
               {queued.map((v) => (
                 <Text key={v.clientRef} style={styles.queueRow} onPress={v.lastError ? () => discard(v) : undefined}>
                   • {v.patientName} — {new Date(v.queuedAt).toLocaleString('en-GB')}{v.lastError ? `  ${v.lastError} (tap)` : ''}
                 </Text>
               ))}
-              <TouchableOpacity onPress={runSync}><Text style={styles.queueBtn}>Try upload now</Text></TouchableOpacity>
+              <TouchableOpacity onPress={runSync}><Text style={styles.queueBtn}>{tr("Try upload now")}</Text></TouchableOpacity>
             </View>
           )}
 
           {/* Clinic tools — diary, reminders, money */}
           <View style={styles.toolGrid}>
             {[
-              ['calendar-outline', 'Diary', 'Appointments, walk-ins, house calls', 'Diary'],
-              ['notifications-outline', 'Reminders', 'Vaccines, deworming, re-checks due', 'Reminders'],
-              ['wallet-outline', 'Unpaid bills', 'Balances owed by clients', 'Outstanding'],
-              ['pricetags-outline', 'Fee list', 'Your prices for services', 'FeeList'],
-            ].map(([icon, title, desc, route]) => (
+              ['calendar-outline', 'Diary', 'Appointments, walk-ins, house calls', 'Diary', staffCan('reception') || staffCan('clinical')],
+              ['notifications-outline', 'Reminders', 'Vaccines, deworming, re-checks due', 'Reminders', staffCan('reception') || staffCan('clinical')],
+              ['wallet-outline', 'Unpaid bills', 'Balances owed by clients', 'Outstanding', staffCan('reception')],
+              ['pricetags-outline', 'Fee list', 'Your prices for services', 'FeeList', staffCan('owner')],
+            ].filter((x) => x[4]).map(([icon, title, desc, route]: any) => (
               <TouchableOpacity key={route} style={styles.tool} onPress={() => navigation.navigate(route)} activeOpacity={0.85}>
                 <Ionicons name={icon as any} size={22} color="#0F766E" style={styles.toolIcon} />
-                <Text style={styles.toolTitle}>{title}</Text>
-                <Text style={styles.toolDesc}>{desc}</Text>
+                <Text style={styles.toolTitle}>{tr(title)}</Text>
+                <Text style={styles.toolDesc}>{tr(desc)}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
           {/* Hospital tools — wards, surgery, grooming, procedures */}
-          <TouchableOpacity style={styles.clinicalCard} onPress={() => navigation.navigate('Clinical')} activeOpacity={0.85}>
+          {staffCan('clinical') ? <TouchableOpacity style={styles.clinicalCard} onPress={() => navigation.navigate('Clinical')} activeOpacity={0.85}>
             <Ionicons name="bed-outline" size={24} color="#0F766E" style={styles.clinicalIcon} />
             <View style={{ flex: 1 }}>
               <Text style={styles.clinicalTitle}>{tr("Ward · Surgery · Grooming · Procedures")}</Text>
               <Text style={styles.clinicalText}>{tr("Admit patients, log daily care, record surgeries, grooming, X-rays & more")}</Text>
             </View>
             <Text style={styles.statusArrow}>›</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> : null}
 
           {/* Due soon */}
           {dueCount > 0 && (
@@ -231,9 +232,9 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
           {/* Clients header */}
           <View style={styles.rowBetween}>
             <Text style={styles.sectionTitle}>{t('practice.clients')}</Text>
-            <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
+            {staffCan('reception') ? <TouchableOpacity style={styles.addBtn} onPress={openAdd}>
               <Text style={styles.addBtnText}>{t('practice.addClient')}</Text>
-            </TouchableOpacity>
+            </TouchableOpacity> : null}
           </View>
           <TextInput style={styles.search} placeholder={t('practice.searchClients')} value={search} onChangeText={onSearch} />
         </>

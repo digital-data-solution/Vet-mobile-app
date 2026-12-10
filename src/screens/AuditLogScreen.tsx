@@ -7,6 +7,7 @@ import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { businessFetch } from '../api/client';
+import { useTr } from '../i18n/tr';
 
 interface Movement {
   _id: string; productName: string; type: string; quantityChange: number;
@@ -19,6 +20,7 @@ const TYPE_LABEL: Record<string, string> = { '': 'All', initial: 'Opening', rest
 const TYPE_COLOR: Record<string, string> = { clinic_use: '#0F766E', sale: '#DC2626', restock: '#059669', adjustment: '#D97706', damage: '#B91C1C', initial: '#6B7280', return: '#059669' };
 
 export default function AuditLogScreen() {
+  const tr = useTr();
   const [loading, setLoading]   = useState(true);
   const [moves, setMoves]       = useState<Movement[]>([]);
   const [staff, setStaff]       = useState<Staff[]>([]);
@@ -77,7 +79,7 @@ export default function AuditLogScreen() {
           data={moves}
           keyExtractor={(m) => m._id}
           contentContainerStyle={{ padding: 16 }}
-          ListEmptyComponent={<Text style={styles.empty}>No movements match this filter.</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{tr("No movements match this filter.")}</Text>}
           renderItem={({ item }) => (
             <View style={styles.row}>
               <View style={[styles.tag, { backgroundColor: (TYPE_COLOR[item.type] || '#6B7280') + '22' }]}>

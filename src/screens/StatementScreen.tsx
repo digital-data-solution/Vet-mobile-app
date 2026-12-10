@@ -11,6 +11,7 @@ import { printHtml, sharePdf, esc } from '../utils/print';
 import { money, setCurrencySymbol } from '../utils/money';
 import { whatsAppLink } from '../utils/casePrint';
 import { showAlert } from '../utils/alert';
+import { useTr } from '../i18n/tr';
 
 const TEAL = '#0D9488';
 interface Line { date: string; type: 'bill' | 'payment'; ref: string; saleId: string; patient?: string | null; description: string; charge?: number; paid?: number; balance: number }
@@ -26,6 +27,7 @@ const monthName = (ym: string) => { const [y, m] = ym.split('-').map(Number); re
 const day = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export default function StatementScreen({ route, navigation }: { route: any; navigation: any }) {
+  const tr = useTr();
   const clientId = route?.params?.clientId as string;
   const [month, setMonth] = useState(thisMonth());
   const [data, setData] = useState<Data | null>(null);
@@ -38,7 +40,7 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
       if (r.ok && r.body?.data) {
         if (r.body.data.business?.currencySymbol) setCurrencySymbol(r.body.data.business.currencySymbol);
         setData(r.body.data);
-      } else showAlert('Statement', r.body?.message || 'Could not load the statement.');
+      } else showAlert(tr("Statement"), r.body?.message || 'Could not load the statement.');
     } finally { setLoading(false); }
   }, [clientId, month]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -83,7 +85,7 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
         <div><span>Paid this month</span><span>-${money(data.paid)}</span></div>
         <div class="due"><span>${data.closingBalance > 0 ? 'BALANCE DUE' : 'BALANCE'}</span><span>${money(data.closingBalance)}</span></div>
       </div>
-      ${data.closingBalance > 0 && b.paymentDetails ? `<div class="pay"><b>How to pay:</b><br/>${esc(b.paymentDetails)}</div>` : ''}
+      ${data.closingBalance > 0 && b.paymentDetails ? `<div class="pay"><b>{tr("How to pay:")}</b><br/>${esc(b.paymentDetails)}</div>` : ''}
       <p class="m c" style="margin-top:18px">Thank you for trusting us with your animals.</p>
     </body></html>`;
   };
@@ -104,7 +106,7 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
   };
 
   const sendWhatsApp = () => {
-    if (!data?.client.phone) { showAlert('No phone', 'Add the client’s phone number first.'); return; }
+    if (!data?.client.phone) { showAlert(tr("No phone"), tr("Add the client’s phone number first.")); return; }
     Linking.openURL(whatsAppLink(data.client.phone, buildText())).catch(() => {});
   };
 
@@ -122,11 +124,11 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
           <View style={styles.paper}>
             {data.business.logoUrl ? <Image source={{ uri: data.business.logoUrl }} style={styles.logo} resizeMode="contain" /> : null}
             <Text style={styles.biz}>{data.business.headerName || ''}</Text>
-            <Text style={styles.docTitle}>STATEMENT OF ACCOUNT</Text>
+            <Text style={styles.docTitle}>{tr("STATEMENT OF ACCOUNT")}</Text>
             <Text style={styles.muted}>{data.client.name}{data.client.phone ? ` · ${data.client.phone}` : ''}</Text>
             <View style={styles.hr} />
-            <View style={styles.row}><Text style={styles.lbl}>Balance brought forward</Text><Text style={styles.val}>{money(data.openingBalance)}</Text></View>
-            {data.lines.length === 0 ? <Text style={styles.empty}>No bills or payments this month.</Text> : data.lines.map((l, i) => (
+            <View style={styles.row}><Text style={styles.lbl}>{tr("Balance brought forward")}</Text><Text style={styles.val}>{money(data.openingBalance)}</Text></View>
+            {data.lines.length === 0 ? <Text style={styles.empty}>{tr("No bills or payments this month.")}</Text> : data.lines.map((l, i) => (
               <TouchableOpacity key={i} style={styles.line} onPress={() => navigation.navigate('Receipt', { saleId: l.saleId })}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.lineTitle}>{day(l.date)} · {l.type === 'bill' ? `Bill ${l.ref}${l.patient ? ` · ${l.patient}` : ''}` : 'Payment'}</Text>
@@ -139,8 +141,8 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
               </TouchableOpacity>
             ))}
             <View style={styles.hr} />
-            <View style={styles.row}><Text style={styles.lbl}>Charged this month</Text><Text style={styles.val}>{money(data.charges)}</Text></View>
-            <View style={styles.row}><Text style={styles.lbl}>Paid this month</Text><Text style={styles.val}>-{money(data.paid)}</Text></View>
+            <View style={styles.row}><Text style={styles.lbl}>{tr("Charged this month")}</Text><Text style={styles.val}>{money(data.charges)}</Text></View>
+            <View style={styles.row}><Text style={styles.lbl}>{tr("Paid this month")}</Text><Text style={styles.val}>-{money(data.paid)}</Text></View>
             <View style={styles.row}>
               <Text style={[styles.due, data.closingBalance > 0 && { color: '#B91C1C' }]}>{data.closingBalance > 0 ? 'BALANCE DUE' : 'BALANCE'}</Text>
               <Text style={[styles.due, data.closingBalance > 0 && { color: '#B91C1C' }]}>{money(data.closingBalance)}</Text>
@@ -150,9 +152,9 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
       )}
       {data ? (
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.primary} onPress={() => printHtml(buildHtml(), buildText())}><Text style={styles.primaryText}>Print / PDF</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.ghost} onPress={() => sharePdf(buildHtml(), `Statement-${data.month}.pdf`, buildText())}><Text style={styles.ghostText}>Share</Text></TouchableOpacity>
-          <TouchableOpacity style={[styles.ghost, { borderColor: '#25D366' }]} onPress={sendWhatsApp}><Text style={[styles.ghostText, { color: '#128C7E' }]}>WhatsApp</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.primary} onPress={() => printHtml(buildHtml(), buildText())}><Text style={styles.primaryText}>{tr("Print / PDF")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.ghost} onPress={() => sharePdf(buildHtml(), `Statement-${data.month}.pdf`, buildText())}><Text style={styles.ghostText}>{tr("Share")}</Text></TouchableOpacity>
+          <TouchableOpacity style={[styles.ghost, { borderColor: '#25D366' }]} onPress={sendWhatsApp}><Text style={[styles.ghostText, { color: '#128C7E' }]}>{tr("WhatsApp")}</Text></TouchableOpacity>
         </View>
       ) : null}
     </View>

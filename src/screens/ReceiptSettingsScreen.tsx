@@ -11,6 +11,7 @@
  *   • Security: set/change an owner PIN, and change their login password
  * Owner-only.
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
@@ -65,6 +66,7 @@ const TAX_PRESETS = [
 ];
 
 export default function ReceiptSettingsScreen(_props: Props) {
+  const tr = useTr();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -99,8 +101,8 @@ export default function ReceiptSettingsScreen(_props: Props) {
     setConnecting(true);
     try {
       const r = await businessFetch('/api/v1/business/reports/zatca/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ otp }) });
-      if (r.ok) { setZs(r.body?.data || null); showAlert('Connected to ZATCA', r.body?.message || 'Done.'); }
-      else showAlert('Not connected', r.body?.message || 'ZATCA did not accept the request.');
+      if (r.ok) { setZs(r.body?.data || null); showAlert(tr("Connected to ZATCA"), r.body?.message || 'Done.'); }
+      else showAlert(tr("Not connected"), r.body?.message || 'ZATCA did not accept the request.');
     } finally { setConnecting(false); }
   };
   const retryZatca = async (resubmitRejected = false) => {
@@ -147,7 +149,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
 
   const pickLogo = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to add a logo.'); return; }
+    if (perm.status !== 'granted') { showAlert(tr("Permission needed"), tr("Allow photo access to add a logo.")); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9 });
     if (result.canceled || !result.assets?.[0]) return;
     setUploading(true);
@@ -159,13 +161,13 @@ export default function ReceiptSettingsScreen(_props: Props) {
       } catch { /* use original */ }
       const up = await uploadFile('/api/upload/asset', uri, 'logo.jpg', { folder: 'business-logos' }, 'image');
       if (up.ok && up.body?.url) setP((prev) => ({ ...prev, logoUrl: up.body.url }));
-      else showAlert('Upload failed', up.userMessage || 'Could not upload the logo.');
+      else showAlert(tr("Upload failed"), up.userMessage || 'Could not upload the logo.');
     } finally { setUploading(false); }
   };
 
   const pickSignature = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to add your signature.'); return; }
+    if (perm.status !== 'granted') { showAlert(tr("Permission needed"), tr("Allow photo access to add your signature.")); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 });
     if (result.canceled || !result.assets?.[0]) return;
     setUploading(true);
@@ -177,7 +179,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
       } catch { /* use original */ }
       const up = await uploadFile('/api/upload/asset', uri, 'signature.png', { folder: 'vet-signatures' }, 'image');
       if (up.ok && up.body?.url) setP((prev) => ({ ...prev, signatureUrl: up.body.url }));
-      else showAlert('Upload failed', up.userMessage || 'Could not upload the signature.');
+      else showAlert(tr("Upload failed"), up.userMessage || 'Could not upload the signature.');
     } finally { setUploading(false); }
   };
 
@@ -203,28 +205,28 @@ export default function ReceiptSettingsScreen(_props: Props) {
   };
 
   const saveOwnerPin = async () => {
-    if (!/^\d{4,8}$/.test(newPin)) { showAlert('Invalid PIN', 'PIN must be 4 to 8 digits.'); return; }
+    if (!/^\d{4,8}$/.test(newPin)) { showAlert(tr("Invalid PIN"), tr("PIN must be 4 to 8 digits.")); return; }
     setSavingPin(true);
     try {
       const res = await businessFetch('/api/v1/business/reports/owner-pin', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: newPin, currentPin: curPin }),
       });
-      if (res.ok) { showAlert('Saved', 'Your owner PIN has been saved.'); setNewPin(''); setCurPin(''); setOwnerPinSet(true); load(); }
-      else showAlert('Could not save', res.body?.message || 'Failed to save the PIN.');
+      if (res.ok) { showAlert(tr("Saved"), tr("Your owner PIN has been saved.")); setNewPin(''); setCurPin(''); setOwnerPinSet(true); load(); }
+      else showAlert(tr("Could not save"), res.body?.message || 'Failed to save the PIN.');
     } finally { setSavingPin(false); }
   };
 
   const changePassword = async () => {
-    if (newPw.length < 8) { showAlert('Too short', 'Password must be at least 8 characters.'); return; }
-    if (newPw !== confirmPw) { showAlert('Mismatch', 'The two passwords do not match.'); return; }
+    if (newPw.length < 8) { showAlert(tr("Too short"), tr("Password must be at least 8 characters.")); return; }
+    if (newPw !== confirmPw) { showAlert(tr("Mismatch"), tr("The two passwords do not match.")); return; }
     setSavingPw(true);
     try {
       const { error } = await supabase.auth.updateUser({ password: newPw });
-      if (error) showAlert('Could not change', error.message || 'Failed to change password.');
-      else { showAlert('Done', 'Your password has been changed.'); setNewPw(''); setConfirmPw(''); }
+      if (error) showAlert(tr("Could not change"), error.message || 'Failed to change password.');
+      else { showAlert(tr("Done"), tr("Your password has been changed.")); setNewPw(''); setConfirmPw(''); }
     } catch (e: any) {
-      showAlert('Could not change', e?.message || 'Failed to change password.');
+      showAlert(tr("Could not change"), e?.message || 'Failed to change password.');
     } finally { setSavingPw(false); }
   };
 
@@ -237,16 +239,16 @@ export default function ReceiptSettingsScreen(_props: Props) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* ── VIP completion progress ─────────────────────────────── */}
       <View style={styles.card}>
-        <Text style={styles.progressTitle}>Profile setup — {completion.percent}% complete</Text>
+        <Text style={styles.progressTitle}>{tr('Profile setup — {n}% complete', { n: completion.percent })}</Text>
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${completion.percent}%` }]} /></View>
         {remaining.length > 0 ? (
           <View style={styles.stepWrap}>
-            <Text style={styles.stepHint}>Finish these to complete your profile:</Text>
+            <Text style={styles.stepHint}>{tr("Finish these to complete your profile:")}</Text>
             <View style={styles.chips}>
               {remaining.map((s) => <View key={s.key} style={styles.todoChip}><Text style={styles.todoChipText}>○ {s.label}</Text></View>)}
             </View>
           </View>
-        ) : <Text style={styles.allDone}>All set — your profile is complete!</Text>}
+        ) : <Text style={styles.allDone}>{tr("All set — your profile is complete!")}</Text>}
       </View>
 
       {customPricing?.active && (
@@ -279,10 +281,10 @@ export default function ReceiptSettingsScreen(_props: Props) {
       </View>
 
       <View style={styles.logoBox}>
-        <Text style={styles.label}>Vet signature</Text>
+        <Text style={styles.label}>{tr("Vet signature")}</Text>
         {p.signatureUrl
           ? <Image source={{ uri: p.signatureUrl }} style={styles.sigImg} resizeMode="contain" />
-          : <View style={[styles.logoPlaceholder, styles.sigImg]}><Text style={styles.logoPh}>No signature yet</Text></View>}
+          : <View style={[styles.logoPlaceholder, styles.sigImg]}><Text style={styles.logoPh}>{tr("No signature yet")}</Text></View>}
         <Text style={styles.logoNote}>
           Your signature prints on prescriptions and case summaries. Use a clear photo of your signature on white paper, or a PNG with a see-through background. Tap Save after uploading.
         </Text>
@@ -292,46 +294,46 @@ export default function ReceiptSettingsScreen(_props: Props) {
           </TouchableOpacity>
           {p.signatureUrl ? (
             <TouchableOpacity style={styles.logoBtn} onPress={() => setP((prev) => ({ ...prev, signatureUrl: null }))}>
-              <Text style={[styles.logoBtnText, { color: '#B91C1C' }]}>Remove</Text>
+              <Text style={[styles.logoBtnText, { color: '#B91C1C' }]}>{tr("Remove")}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
 
       <View style={styles.field}><Text style={styles.label}>{t('settings.businessName')}</Text>
-        <TextInput style={styles.input} value={p.headerName || ''} onChangeText={set('headerName')} placeholder="e.g. Happy Paws Clinic" placeholderTextColor="#9CA3AF" /></View>
+        <TextInput style={styles.input} value={p.headerName || ''} onChangeText={set('headerName')} placeholder={tr("e.g. Happy Paws Clinic")} placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.address')}</Text>
         <TextInput style={styles.input} value={p.addressLine || ''} onChangeText={set('addressLine')} placeholder="12 King Fahd Rd, Riyadh" placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.row2}>
-        <View style={[styles.field, styles.half]}><Text style={styles.label}>City</Text>
-          <TextInput style={styles.input} value={p.city || ''} onChangeText={set('city')} placeholder="Riyadh" placeholderTextColor="#9CA3AF" /></View>
-        <View style={[styles.field, styles.half]}><Text style={styles.label}>Country</Text>
-          <TextInput style={styles.input} value={p.country || ''} onChangeText={set('country')} placeholder="Saudi Arabia" placeholderTextColor="#9CA3AF" /></View>
+        <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("City")}</Text>
+          <TextInput style={styles.input} value={p.city || ''} onChangeText={set('city')} placeholder={tr("Riyadh")} placeholderTextColor="#9CA3AF" /></View>
+        <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("Country")}</Text>
+          <TextInput style={styles.input} value={p.country || ''} onChangeText={set('country')} placeholder={tr("Saudi Arabia")} placeholderTextColor="#9CA3AF" /></View>
       </View>
       <View style={styles.field}><Text style={styles.label}>{t('common.phone')}</Text>
         <TextInput style={styles.input} value={p.phone || ''} onChangeText={set('phone')} placeholder="+966 5x xxx xxxx" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('common.email')}</Text>
         <TextInput style={styles.input} value={p.email || ''} onChangeText={set('email')} placeholder="clinic@email.com" placeholderTextColor="#9CA3AF" keyboardType="email-address" autoCapitalize="none" /></View>
-      <View style={styles.field}><Text style={styles.label}>Website (optional)</Text>
+      <View style={styles.field}><Text style={styles.label}>{tr("Website (optional)")}</Text>
         <TextInput style={styles.input} value={p.website || ''} onChangeText={set('website')} placeholder="www.yourclinic.com" placeholderTextColor="#9CA3AF" autoCapitalize="none" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.receiptPrefix')}</Text>
         <TextInput style={styles.input} value={p.receiptPrefix || ''} onChangeText={set('receiptPrefix')} placeholder="HP  (→ HP-ABC123)" placeholderTextColor="#9CA3AF" /></View>
-      <View style={styles.field}><Text style={styles.label}>How clients pay (printed when a balance is owed)</Text>
-        <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder="e.g. Bank name · account / IBAN · account name" placeholderTextColor="#9CA3AF" /></View>
+      <View style={styles.field}><Text style={styles.label}>{tr("How clients pay (printed when a balance is owed)")}</Text>
+        <TextInput style={[styles.input, { minHeight: 60 }]} multiline value={p.paymentDetails || ''} onChangeText={set('paymentDetails')} placeholder={tr("e.g. Bank name · account / IBAN · account name")} placeholderTextColor="#9CA3AF" /></View>
       <View style={styles.field}><Text style={styles.label}>{t('settings.footerNote')}</Text>
         <TextInput style={styles.input} value={p.footerNote || ''} onChangeText={set('footerNote')} placeholder={t('receipt.thankYou')} placeholderTextColor="#9CA3AF" /></View>
 
       {/* ── TAX (self-service) ──────────────────────────────────── */}
       <View style={styles.section}>
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>Tax</Text>
+          <Text style={styles.sectionTitle}>{tr("Tax")}</Text>
           <Switch value={!!tax.enabled} onValueChange={setTax('enabled')} trackColor={{ true: ACCENT }} />
         </View>
         <Text style={styles.disclaimer}>
           You set your own tax — you know your country's rules best. Xpress Vet only shows these numbers on your receipts; it does not collect or file any tax on your behalf. That remains your responsibility. (In Saudi Arabia the receipt tax is VAT 15%; Zakat is a separate yearly company tax, not a receipt line.)
         </Text>
 
-        <Text style={styles.smallLabel}>Quick fill by country</Text>
+        <Text style={styles.smallLabel}>{tr("Quick fill by country")}</Text>
         <View style={styles.chips}>
           {TAX_PRESETS.map((preset) => (
             <TouchableOpacity key={preset.country} style={styles.chip} onPress={() => applyTaxPreset(preset)}>
@@ -343,16 +345,16 @@ export default function ReceiptSettingsScreen(_props: Props) {
         {tax.enabled && (
           <>
             <View style={styles.row2}>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>Tax name</Text>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("Tax name")}</Text>
                 <TextInput style={styles.input} value={tax.name || ''} onChangeText={setTax('name')} placeholder="VAT" placeholderTextColor="#9CA3AF" /></View>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>Rate (%)</Text>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("Rate (%)")}</Text>
                 <TextInput style={styles.input} value={tax.rate != null ? String(tax.rate) : ''} onChangeText={(v) => setTax('rate')(v.replace(/[^0-9.]/g, ''))} placeholder="15" placeholderTextColor="#9CA3AF" keyboardType="decimal-pad" /></View>
             </View>
-            <View style={styles.field}><Text style={styles.label}>Tax / VAT registration number (shown on receipt)</Text>
+            <View style={styles.field}><Text style={styles.label}>{tr("Tax / VAT registration number (shown on receipt)")}</Text>
               <TextInput style={styles.input} value={tax.number || ''} onChangeText={setTax('number')} placeholder="3001234567890003" placeholderTextColor="#9CA3AF" /></View>
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Prices already include tax</Text>
+                <Text style={styles.label}>{tr("Prices already include tax")}</Text>
                 <Text style={styles.hintText}>{tax.inclusive ? 'Tax is inside your prices; the receipt shows the tax portion.' : 'Tax is added on top of your prices at checkout.'}</Text>
               </View>
               <Switch value={!!tax.inclusive} onValueChange={setTax('inclusive')} trackColor={{ true: ACCENT }} />
@@ -364,7 +366,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
       {/* ── Saudi Arabia: ZATCA e-invoicing ─────────────────────── */}
       <View style={styles.section}>
         <View style={styles.sectionHead}>
-          <Text style={styles.sectionTitle}>🇸🇦 Saudi e-invoicing (ZATCA)</Text>
+          <Text style={styles.sectionTitle}>{tr("🇸🇦 Saudi e-invoicing (ZATCA)")}</Text>
           <Switch value={!!p.zatca?.enabled} onValueChange={enableSaudi} trackColor={{ true: ACCENT }} />
         </View>
         <Text style={styles.hintText}>
@@ -372,25 +374,25 @@ export default function ReceiptSettingsScreen(_props: Props) {
         </Text>
         {p.zatca?.enabled ? (
           <>
-            <View style={styles.field}><Text style={styles.label}>VAT number (15 digits, starts and ends with 3)</Text>
+            <View style={styles.field}><Text style={styles.label}>{tr("VAT number (15 digits, starts and ends with 3)")}</Text>
               <TextInput style={[styles.input, tax.number && !isSaudiVat(tax.number) ? { borderColor: '#DC2626' } : null]} value={tax.number || ''} onChangeText={(v) => setTax('number')(v.replace(/\D/g, '').slice(0, 15))} placeholder="3XXXXXXXXXXXXX3" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
-            <View style={styles.field}><Text style={styles.label}>Legal name in Arabic (الاسم التجاري)</Text>
+            <View style={styles.field}><Text style={styles.label}>{tr("Legal name in Arabic (الاسم التجاري)")}</Text>
               <TextInput style={[styles.input, { textAlign: 'right' }]} value={p.zatca?.sellerNameAr || ''} onChangeText={setZ('sellerNameAr')} placeholder="عيادة ..." placeholderTextColor="#9CA3AF" /></View>
-            <View style={styles.field}><Text style={styles.label}>Commercial Registration (CR) number</Text>
+            <View style={styles.field}><Text style={styles.label}>{tr("Commercial Registration (CR) number")}</Text>
               <TextInput style={styles.input} value={p.zatca?.crNumber || ''} onChangeText={setZ('crNumber')} placeholder="1010XXXXXX" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
             <View style={styles.row2}>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>Building no.</Text>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("Building no.")}</Text>
                 <TextInput style={styles.input} value={p.zatca?.buildingNo || ''} onChangeText={setZ('buildingNo')} placeholder="1234" placeholderTextColor="#9CA3AF" /></View>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>Postal code</Text>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("Postal code")}</Text>
                 <TextInput style={styles.input} value={p.zatca?.postalCode || ''} onChangeText={setZ('postalCode')} placeholder="12345" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
             </View>
-            <View style={styles.field}><Text style={styles.label}>Street</Text>
+            <View style={styles.field}><Text style={styles.label}>{tr("Street")}</Text>
               <TextInput style={styles.input} value={p.zatca?.street || ''} onChangeText={setZ('street')} placeholder="King Fahd Rd" placeholderTextColor="#9CA3AF" /></View>
             <View style={styles.row2}>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>District</Text>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("District")}</Text>
                 <TextInput style={styles.input} value={p.zatca?.district || ''} onChangeText={setZ('district')} placeholder="Al Olaya" placeholderTextColor="#9CA3AF" /></View>
-              <View style={[styles.field, styles.half]}><Text style={styles.label}>City</Text>
-                <TextInput style={styles.input} value={p.zatca?.city || ''} onChangeText={setZ('city')} placeholder="Riyadh" placeholderTextColor="#9CA3AF" /></View>
+              <View style={[styles.field, styles.half]}><Text style={styles.label}>{tr("City")}</Text>
+                <TextInput style={styles.input} value={p.zatca?.city || ''} onChangeText={setZ('city')} placeholder={tr("Riyadh")} placeholderTextColor="#9CA3AF" /></View>
             </View>
             <Text style={styles.hintText}>
               {isSaudiVat(tax.number) && tax.enabled && Number(tax.rate) === 15
@@ -398,7 +400,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
                 : 'Needs a valid VAT number and VAT 15% switched on before it can be saved.'}
             </Text>
             <View style={{ marginTop: 14, padding: 12, borderRadius: 10, backgroundColor: zs?.status === 'active' ? '#ECFDF5' : '#F9FAFB', borderWidth: 1, borderColor: zs?.status === 'active' ? '#A7F3D0' : '#E5E7EB' }}>
-              <Text style={{ fontWeight: '800', color: '#111827' }}>Phase 2 — connect to ZATCA (Fatoora)</Text>
+              <Text style={{ fontWeight: '800', color: '#111827' }}>{tr("Phase 2 — connect to ZATCA (Fatoora)")}</Text>
               {zs?.status === 'active' ? (
                 <>
                   <Text style={[styles.hintText, { color: '#065F46' }]}>
@@ -406,12 +408,12 @@ export default function ReceiptSettingsScreen(_props: Props) {
                   </Text>
                   <Text style={styles.hintText}>Reported: {zs.counts?.reported || 0} · Waiting: {zs.counts?.pending || 0}{zs.counts?.rejected ? ` · Rejected: ${zs.counts.rejected}` : ''}</Text>
                   {zs.counts?.pending ? (
-                    <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(false)}><Text style={styles.secondaryBtnText}>Send waiting invoices now</Text></TouchableOpacity>
+                    <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(false)}><Text style={styles.secondaryBtnText}>{tr("Send waiting invoices now")}</Text></TouchableOpacity>
                   ) : null}
                   {zs.counts?.rejected ? (
                     <>
                       <Text style={[styles.hintText, { color: '#DC2626' }]}>ZATCA rejected {zs.counts.rejected}. Open one to see why, correct the details above and Save, then:</Text>
-                      <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(true)}><Text style={styles.secondaryBtnText}>Re-sign and resend rejected</Text></TouchableOpacity>
+                      <TouchableOpacity style={styles.secondaryBtn} onPress={() => retryZatca(true)}><Text style={styles.secondaryBtnText}>{tr("Re-sign and resend rejected")}</Text></TouchableOpacity>
                     </>
                   ) : null}
                 </>
@@ -422,11 +424,11 @@ export default function ReceiptSettingsScreen(_props: Props) {
                   </Text>
                   {zs?.missing?.length ? <Text style={[styles.hintText, { color: '#B45309' }]}>Still needed (then Save): {zs.missing.join(' · ')}</Text> : null}
                   {zs?.lastError ? <Text style={[styles.hintText, { color: '#DC2626' }]}>Last attempt: {zs.lastError}</Text> : null}
-                  {isTrial ? <Text style={styles.hintText}>Trial: connects to ZATCA's official test system. Test OTP 123345 is filled in.</Text> : null}
-                  <View style={styles.field}><Text style={styles.label}>OTP from Fatoora portal</Text>
-                    <TextInput style={styles.input} value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))} placeholder="6 digits" placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
+                  {isTrial ? <Text style={styles.hintText}>{tr("Trial: connects to ZATCA's official test system. Test OTP 123345 is filled in.")}</Text> : null}
+                  <View style={styles.field}><Text style={styles.label}>{tr("OTP from Fatoora portal")}</Text>
+                    <TextInput style={styles.input} value={otp} onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))} placeholder={tr("6 digits")} placeholderTextColor="#9CA3AF" keyboardType="number-pad" /></View>
                   <TouchableOpacity style={styles.secondaryBtn} onPress={connectZatca} disabled={connecting || otp.length !== 6}>
-                    {connecting ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>Connect to ZATCA</Text>}
+                    {connecting ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>{tr("Connect to ZATCA")}</Text>}
                   </TouchableOpacity>
                 </>
               )}
@@ -472,7 +474,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
       {/* ── Your modules ────────────────────────────────────────── */}
       {modules.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your modules</Text>
+          <Text style={styles.sectionTitle}>{tr("Your modules")}</Text>
           <Text style={styles.hintText}>{provisioned ? 'These are the features enabled for your account. Contact us to add more.' : 'Your account can use every feature for its type.'}</Text>
           <View style={{ marginTop: 10 }}>
             {modules.map((m) => (
@@ -491,27 +493,27 @@ export default function ReceiptSettingsScreen(_props: Props) {
       {/* ── Security: owner PIN ─────────────────────────────────── */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Owner PIN {ownerPinSet ? '(set)' : ''}</Text>
-        <Text style={styles.hintText}>A quick 4–8 digit PIN for unlocking on a shared device. Separate from your login password.</Text>
+        <Text style={styles.hintText}>{tr("A quick 4–8 digit PIN for unlocking on a shared device. Separate from your login password.")}</Text>
         {ownerPinSet && (
-          <View style={styles.field}><Text style={styles.label}>Current PIN</Text>
+          <View style={styles.field}><Text style={styles.label}>{tr("Current PIN")}</Text>
             <TextInput style={styles.input} value={curPin} onChangeText={setCurPin} placeholder="••••" placeholderTextColor="#9CA3AF" keyboardType="number-pad" secureTextEntry maxLength={8} /></View>
         )}
         <View style={styles.field}><Text style={styles.label}>{ownerPinSet ? 'New PIN' : 'Set PIN'}</Text>
-          <TextInput style={styles.input} value={newPin} onChangeText={setNewPin} placeholder="4–8 digits" placeholderTextColor="#9CA3AF" keyboardType="number-pad" secureTextEntry maxLength={8} /></View>
+          <TextInput style={styles.input} value={newPin} onChangeText={setNewPin} placeholder={tr("4–8 digits")} placeholderTextColor="#9CA3AF" keyboardType="number-pad" secureTextEntry maxLength={8} /></View>
         <TouchableOpacity style={styles.secondaryBtn} onPress={saveOwnerPin} disabled={savingPin}>
-          {savingPin ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>Save PIN</Text>}
+          {savingPin ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>{tr("Save PIN")}</Text>}
         </TouchableOpacity>
       </View>
 
       {/* ── Security: change password ───────────────────────────── */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Change login password</Text>
-        <View style={styles.field}><Text style={styles.label}>New password</Text>
-          <TextInput style={styles.input} value={newPw} onChangeText={setNewPw} placeholder="At least 8 characters" placeholderTextColor="#9CA3AF" secureTextEntry /></View>
-        <View style={styles.field}><Text style={styles.label}>Confirm password</Text>
-          <TextInput style={styles.input} value={confirmPw} onChangeText={setConfirmPw} placeholder="Repeat new password" placeholderTextColor="#9CA3AF" secureTextEntry /></View>
+        <Text style={styles.sectionTitle}>{tr("Change login password")}</Text>
+        <View style={styles.field}><Text style={styles.label}>{tr("New password")}</Text>
+          <TextInput style={styles.input} value={newPw} onChangeText={setNewPw} placeholder={tr("At least 8 characters")} placeholderTextColor="#9CA3AF" secureTextEntry /></View>
+        <View style={styles.field}><Text style={styles.label}>{tr("Confirm password")}</Text>
+          <TextInput style={styles.input} value={confirmPw} onChangeText={setConfirmPw} placeholder={tr("Repeat new password")} placeholderTextColor="#9CA3AF" secureTextEntry /></View>
         <TouchableOpacity style={styles.secondaryBtn} onPress={changePassword} disabled={savingPw}>
-          {savingPw ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>Change password</Text>}
+          {savingPw ? <ActivityIndicator color={ACCENT} /> : <Text style={styles.secondaryBtnText}>{tr("Change password")}</Text>}
         </TouchableOpacity>
       </View>
     </ScrollView>

@@ -30,7 +30,7 @@ export default function WeightChart({ points }: { points: Point[] }) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>⚖️ Weight trend</Text>
+      <Text style={styles.title}>Weight trend</Text>
       <Text style={[styles.change, { color: change < 0 ? '#B45309' : '#065F46' }]}>
         {last} kg now · {change > 0 ? '+' : ''}{change} kg ({pct > 0 ? '+' : ''}{pct}%) since {short(pts[0].date)}
       </Text>

@@ -13,6 +13,8 @@
  * watches that session and swaps the navigator into staff mode, landing the
  * user on the Business hub. Indigo styling to match the Business Suite.
  */
+import { useTr } from '../i18n/tr';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Platform,
@@ -27,14 +29,15 @@ const LOGO = require('../../assets/icon.png');
 interface Props { navigation: any; }
 
 export default function StaffLoginScreen({ navigation }: Props) {
+  const tr = useTr();
   const [username, setUsername]         = useState('');
   const [password, setPassword]         = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading]           = useState(false);
 
   const handleLogin = useCallback(async () => {
-    if (!username.trim()) return showAlert('Username', 'Please enter your username.');
-    if (!password)        return showAlert('Password', 'Please enter your password.');
+    if (!username.trim()) return showAlert(tr("Username"), tr("Please enter your username."));
+    if (!password)        return showAlert(tr("Password"), tr("Please enter your password."));
 
     setLoading(true);
     try {
@@ -48,13 +51,16 @@ export default function StaffLoginScreen({ navigation }: Props) {
         await setStaffSession({ staffToken: token, staff });
         // AppNavigator watches the staff session and swaps into staff mode,
         // landing this user on the Business hub — no navigate() needed here.
+        // On the web, when opened from /staff-login, move the address bar off
+        // the login path so the Business Suite loads cleanly (same as /trial).
+        if (typeof window !== 'undefined' && window.location?.pathname?.startsWith('/staff-login')) window.location.replace('/Business');
       } else if (res.status === 401) {
-        showAlert('Sign In Failed', res.body?.message || 'Incorrect username or password.');
+        showAlert(tr("Sign In Failed"), res.body?.message || 'Incorrect username or password.');
       } else {
-        showAlert('Sign In Failed', res.body?.message || 'Could not sign you in. Please try again.');
+        showAlert(tr("Sign In Failed"), res.body?.message || 'Could not sign you in. Please try again.');
       }
     } catch {
-      showAlert('Network Error', 'Please check your connection and try again.');
+      showAlert(tr("Network Error"), tr("Please check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -70,21 +76,21 @@ export default function StaffLoginScreen({ navigation }: Props) {
       >
         <View style={styles.logoSection}>
           <Image source={LOGO} style={styles.logoImage} resizeMode="contain" />
-          <Text style={styles.appName}>Staff Sign In</Text>
-          <Text style={styles.appTagline}>Sign in to your team's Business Suite</Text>
+          <Text style={styles.appName}>{tr("Staff Sign In")}</Text>
+          <Text style={styles.appTagline}>{tr("Sign in to your team's Business Suite")}</Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Team member login</Text>
+          <Text style={styles.cardTitle}>{tr("Team member login")}</Text>
           <Text style={styles.cardSubtitle}>
-            Use the username and password your shop owner gave you.
+            {tr("Use the username and password your clinic or business gave you.")}
           </Text>
 
           <View style={styles.inputWrapper}>
-            <Text style={styles.inputIcon}>👤</Text>
+            <Ionicons name="person-outline" size={18} color="#71717A" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
-              placeholder="Username"
+              placeholder={tr("Username")}
               placeholderTextColor="#9CA3AF"
               value={username}
               onChangeText={setUsername}
@@ -95,10 +101,10 @@ export default function StaffLoginScreen({ navigation }: Props) {
 
           <View style={styles.passwordWrapper}>
             <View style={styles.inputWrapper}>
-              <Text style={styles.inputIcon}>🔒</Text>
+              <Ionicons name="lock-closed-outline" size={18} color="#71717A" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Password"
+                placeholder={tr("Password")}
                 placeholderTextColor="#9CA3AF"
                 value={password}
                 onChangeText={setPassword}
@@ -116,13 +122,13 @@ export default function StaffLoginScreen({ navigation }: Props) {
             onPress={handleLogin}
             disabled={loading}
           >
-            {loading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>Sign In</Text>}
+            {loading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>{tr("Sign In")}</Text>}
           </Pressable>
         </View>
 
         <View style={styles.footer}>
           <Pressable onPress={() => navigation.goBack()}>
-            <Text style={styles.footerLink}>← Back to owner sign in</Text>
+            <Text style={styles.footerLink}>{tr("← Back to owner sign in")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -141,7 +147,7 @@ const styles = StyleSheet.create({
   cardTitle:          { fontSize: 22, fontWeight: '800', color: '#111827', marginBottom: 6 },
   cardSubtitle:       { fontSize: 14, color: '#6B7280', lineHeight: 20, marginBottom: 20 },
   inputWrapper:       { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: '#E5E7EB', borderRadius: 10, paddingHorizontal: 12, marginBottom: 14, backgroundColor: '#F9FAFB' },
-  inputIcon:          { fontSize: 16, marginRight: 10 },
+  inputIcon:          { marginRight: 10 },
   input:              { flex: 1, paddingVertical: 13, fontSize: 15, color: '#111827' },
   passwordWrapper:    { position: 'relative' },
   showPasswordBtn:    { position: 'absolute', right: 14, top: 14 },

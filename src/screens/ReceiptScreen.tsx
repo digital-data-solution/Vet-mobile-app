@@ -6,6 +6,7 @@
  * rep who sold it and the customer. "Print / Save" opens the browser print
  * dialog on web (real paper or Save-as-PDF) and the share sheet on phones.
  */
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -66,6 +67,7 @@ const linesOf = (sale: Sale) => [
 const balanceOf = (sale: Sale) => Math.max(0, Math.round(((sale.total || 0) - (sale.amountPaid ?? sale.total)) * 100) / 100);
 
 export default function ReceiptScreen({ route }: Props) {
+  const tr = useTr();
   const saleId = route?.params?.saleId as string;
   const [loading, setLoading] = useState(true);
   const [business, setBusiness] = useState<Business>({});
@@ -92,7 +94,7 @@ export default function ReceiptScreen({ route }: Props) {
         setZatca(res.body.data.zatca || null);
         setCredit(res.body.data.creditNote || null);
       } else {
-        showAlert('Not found', res.body?.message || 'This receipt could not be loaded.');
+        showAlert(tr("Not found"), res.body?.message || 'This receipt could not be loaded.');
       }
     } finally { setLoading(false); }
   }, [saleId]);
@@ -111,7 +113,7 @@ export default function ReceiptScreen({ route }: Props) {
   const cnNo = credit?.invoiceNo ? `CN-${String(credit.invoiceNo).padStart(6, '0')}` : 'Credit note';
 
   const issueCreditNote = async () => {
-    if (cnReason.trim().length < 3) { showAlert('Reason needed', 'Say why this invoice is being cancelled.'); return; }
+    if (cnReason.trim().length < 3) { showAlert(tr("Reason needed"), tr("Say why this invoice is being cancelled.")); return; }
     setCnSaving(true);
     try {
       const r = await businessFetch(`/api/v1/business/sales/${saleId}/credit-note`, {
@@ -119,7 +121,7 @@ export default function ReceiptScreen({ route }: Props) {
         body: JSON.stringify({ reason: cnReason.trim(), refund: Number(cnRefund) || 0 }),
       });
       if (r.ok && r.body?.success) { setCancelOpen(false); setCnReason(''); setCnRefund(''); load(); }
-      else showAlert('Could not cancel', r.body?.message || 'Please try again.');
+      else showAlert(tr("Could not cancel"), r.body?.message || 'Please try again.');
     } finally { setCnSaving(false); }
   };
   const patientLine = patient ? `${patient.name}${patient.species ? ` (${[patient.species, patient.breed].filter(Boolean).join(' · ')})` : ''}` : '';
@@ -185,17 +187,17 @@ export default function ReceiptScreen({ route }: Props) {
         </table>
         <div class="totals">
           <div><span>Subtotal</span><span>${naira(sale.subtotal)}</span></div>
-          ${sale.discount ? `<div><span>Discount</span><span>-${naira(sale.discount)}</span></div>` : ''}
+          ${sale.discount ? `<div><span>{tr("Discount")}</span><span>-${naira(sale.discount)}</span></div>` : ''}
           ${vat ? `<div><span>${zatca ? 'VAT 15% / ضريبة القيمة المضافة' : `${esc(vat.name || 'Tax')} ${vat.rate || ''}%`}${vat.inclusive ? ' (incl.)' : ''}</span><span>${naira(vat.amount || 0)}</span></div>` : ''}
           <div class="grand"><span>${zatca ? 'TOTAL incl. VAT / الإجمالي' : 'TOTAL'}</span><span>${naira(sale.total)}</span></div>
           ${showPayments ? payments.map((p) => `<div class="small"><span>Paid ${esc(fmtDay(p.at))} · ${esc(methodLabel(p.method))}</span><span>${naira(p.amount)}</span></div>`).join('') : ''}
-          ${balance > 0 ? `<div><span>Total paid</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>BALANCE DUE</span><span>${naira(balance)}</span></div>` : ''}
-          ${!showPayments ? `<div style="margin-top:8px"><span>Payment</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
-          ${sale.customerName ? `<div><span>Client</span><span>${esc(sale.customerName)}</span></div>` : ''}
-          ${patientLine ? `<div><span>Patient</span><span>${esc(patientLine)}</span></div>` : ''}
-          ${b.vetName ? `<div><span>Attending vet</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>Served by</span><span>${esc(sale.staffName)}</span></div>` : ''}
+          ${balance > 0 ? `<div><span>{tr("Total paid")}</span><span>${naira(sale.amountPaid || 0)}</span></div><div class="grand" style="color:#B91C1C"><span>{tr("BALANCE DUE")}</span><span>${naira(balance)}</span></div>` : ''}
+          ${!showPayments ? `<div style="margin-top:8px"><span>{tr("Payment")}</span><span class="pill">${esc(methodLabel(sale.paymentMethod))}</span></div>` : ''}
+          ${sale.customerName ? `<div><span>{tr("Client")}</span><span>${esc(sale.customerName)}</span></div>` : ''}
+          ${patientLine ? `<div><span>{tr("Patient")}</span><span>${esc(patientLine)}</span></div>` : ''}
+          ${b.vetName ? `<div><span>{tr("Attending vet")}</span><span>${esc(b.vetName)}${b.vcnNumber ? ` (VCN ${esc(b.vcnNumber)})` : ''}</span></div>` : sale.staffName ? `<div><span>{tr("Served by")}</span><span>${esc(sale.staffName)}</span></div>` : ''}
         </div>
-        ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>How to pay the balance:</b><br/>${esc(b.paymentDetails)}</div>` : ''}
+        ${balance > 0 && b.paymentDetails ? `<div class="pay"><b>{tr("How to pay the balance:")}</b><br/>${esc(b.paymentDetails)}</div>` : ''}
         ${credit ? `<div class="pay" style="border-color:#6B7280"><b>CANCELLED by ${esc(cnNo)}</b> (${esc(fmtDay(credit.createdAt))})<br/>Reason: ${esc(credit.reason)}${credit.refunded ? `<br/>Refunded: ${naira(credit.refunded)}` : ''}</div>` : ''}
         ${zatca ? `<div class="center" style="margin-top:12px"><img src="${zatca.qrDataUrl}" style="width:150px;height:150px"/></div>` : ''}
         <div class="foot">${esc(b.footerNote || 'Thank you for your patronage!')}</div>
@@ -234,7 +236,7 @@ export default function ReceiptScreen({ route }: Props) {
   };
 
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#4338CA" /></View>;
-  if (!sale) return <View style={styles.center}><Text style={styles.empty}>Receipt not available.</Text></View>;
+  if (!sale) return <View style={styles.center}><Text style={styles.empty}>{tr("Receipt not available.")}</Text></View>;
 
   return (
     <View style={styles.container}>
@@ -264,28 +266,28 @@ export default function ReceiptScreen({ route }: Props) {
           ))}
           <View style={styles.hr} />
 
-          <View style={styles.totRow}><Text style={styles.totLbl}>Subtotal</Text><Text style={styles.totVal}>{naira(sale.subtotal)}</Text></View>
-          {sale.discount ? <View style={styles.totRow}><Text style={styles.totLbl}>Discount</Text><Text style={styles.totVal}>-{naira(sale.discount)}</Text></View> : null}
+          <View style={styles.totRow}><Text style={styles.totLbl}>{tr("Subtotal")}</Text><Text style={styles.totVal}>{naira(sale.subtotal)}</Text></View>
+          {sale.discount ? <View style={styles.totRow}><Text style={styles.totLbl}>{tr("Discount")}</Text><Text style={styles.totVal}>-{naira(sale.discount)}</Text></View> : null}
           {vat ? <View style={styles.totRow}><Text style={styles.totLbl}>{zatca ? 'VAT 15% / ضريبة القيمة المضافة' : `${vat.name || 'Tax'} ${vat.rate || ''}%`}{vat.inclusive ? ' (incl.)' : ''}</Text><Text style={styles.totVal}>{naira(vat.amount || 0)}</Text></View> : null}
           <View style={styles.grandRow}><Text style={styles.grandLbl}>{zatca ? 'TOTAL incl. VAT' : 'TOTAL'}</Text><Text style={styles.grandVal}>{naira(sale.total)}</Text></View>
           {showPayments ? payments.map((p, i) => (
-            <View key={i} style={styles.totRow}><Text style={styles.totLbl}>Paid {fmtDay(p.at)} · {methodLabel(p.method)}</Text><Text style={styles.totVal}>{naira(p.amount)}</Text></View>
+            <View key={i} style={styles.totRow}><Text style={styles.totLbl}>{tr('Paid')} {fmtDay(p.at)} · {methodLabel(p.method)}</Text><Text style={styles.totVal}>{naira(p.amount)}</Text></View>
           )) : null}
           {balance > 0 ? (
             <>
-              <View style={styles.totRow}><Text style={styles.totLbl}>Total paid</Text><Text style={styles.totVal}>{naira(sale.amountPaid || 0)}</Text></View>
-              <View style={styles.grandRow}><Text style={[styles.grandLbl, { color: '#B91C1C' }]}>BALANCE DUE</Text><Text style={[styles.grandVal, { color: '#B91C1C' }]}>{naira(balance)}</Text></View>
+              <View style={styles.totRow}><Text style={styles.totLbl}>{tr("Total paid")}</Text><Text style={styles.totVal}>{naira(sale.amountPaid || 0)}</Text></View>
+              <View style={styles.grandRow}><Text style={[styles.grandLbl, { color: '#B91C1C' }]}>{tr("BALANCE DUE")}</Text><Text style={[styles.grandVal, { color: '#B91C1C' }]}>{naira(balance)}</Text></View>
             </>
           ) : null}
 
-          {!showPayments ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Payment</Text><Text style={styles.pill}>{methodLabel(sale.paymentMethod)}</Text></View> : null}
-          {sale.customerName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Client</Text><Text style={styles.metaVal}>{sale.customerName}</Text></View> : null}
-          {patientLine ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Patient</Text><Text style={styles.metaVal}>{patientLine}</Text></View> : null}
-          {business.vetName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Attending vet</Text><Text style={styles.metaVal}>{business.vetName}{business.vcnNumber ? ` (VCN ${business.vcnNumber})` : ''}</Text></View>
-            : sale.staffName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>Served by</Text><Text style={styles.metaVal}>{sale.staffName}</Text></View> : null}
+          {!showPayments ? <View style={styles.metaRow}><Text style={styles.metaLbl}>{tr("Payment")}</Text><Text style={styles.pill}>{methodLabel(sale.paymentMethod)}</Text></View> : null}
+          {sale.customerName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>{tr("Client")}</Text><Text style={styles.metaVal}>{sale.customerName}</Text></View> : null}
+          {patientLine ? <View style={styles.metaRow}><Text style={styles.metaLbl}>{tr("Patient")}</Text><Text style={styles.metaVal}>{patientLine}</Text></View> : null}
+          {business.vetName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>{tr("Attending vet")}</Text><Text style={styles.metaVal}>{business.vetName}{business.vcnNumber ? ` (VCN ${business.vcnNumber})` : ''}</Text></View>
+            : sale.staffName ? <View style={styles.metaRow}><Text style={styles.metaLbl}>{tr("Served by")}</Text><Text style={styles.metaVal}>{sale.staffName}</Text></View> : null}
           {balance > 0 && business.paymentDetails ? (
-            <View style={styles.payBox}><Text style={styles.payTitle}>How to pay the balance</Text><Text style={styles.payText}>{business.paymentDetails}</Text></View>
-          ) : balance > 0 ? <Text style={styles.payHint}>Tip: add your account details under Receipt Settings → “How clients pay” so they print here.</Text> : null}
+            <View style={styles.payBox}><Text style={styles.payTitle}>{tr("How to pay the balance")}</Text><Text style={styles.payText}>{business.paymentDetails}</Text></View>
+          ) : balance > 0 ? <Text style={styles.payHint}>{tr("Tip: add your account details under Receipt Settings → “How clients pay” so they print here.")}</Text> : null}
 
           {credit ? (
             <View style={[styles.payBox, { borderColor: '#6B7280' }]}>
@@ -303,24 +305,24 @@ export default function ReceiptScreen({ route }: Props) {
 
       <View style={styles.actions}>
         <TouchableOpacity style={styles.btnPrimary} onPress={() => printHtml(buildHtml(), buildText())}>
-          <Text style={styles.btnPrimaryText}> Print / Save PDF</Text>
+          <Text style={styles.btnPrimaryText}> {tr("Print / Save PDF")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnGhost} onPress={() => sharePdf(buildHtml(), `Receipt-${receiptNo}.pdf`, buildText())}>
-          <Text style={styles.btnGhostText}>Share</Text>
+          <Text style={styles.btnGhostText}>{tr("Share")}</Text>
         </TouchableOpacity>
       </View>
       <View style={styles.actionsRow2}>
         <TouchableOpacity style={styles.btnText} onPress={() => (sale.customerPhone
           ? Linking.openURL(whatsAppLink(sale.customerPhone, buildText())).catch(() => shareText(buildText(), `${docTitle} ${receiptNo}`))
           : shareText(buildText(), `${docTitle} ${receiptNo}`))}>
-          <Text style={styles.btnTextLabel}>Send to customer</Text>
+          <Text style={styles.btnTextLabel}>{tr("Send to customer")}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnText} onPress={() => emailInvoice({ subject: `Invoice ${receiptNo}`, body: buildText(), html: buildHtml() })}>
-          <Text style={styles.btnTextLabel}>Email invoice</Text>
+          <Text style={styles.btnTextLabel}>{tr("Email invoice")}</Text>
         </TouchableOpacity>
         {!credit ? (
           <TouchableOpacity style={styles.btnText} onPress={() => setCancelOpen(true)}>
-            <Text style={[styles.btnTextLabel, { color: '#B91C1C' }]}>Cancel invoice</Text>
+            <Text style={[styles.btnTextLabel, { color: '#B91C1C' }]}>{tr("Cancel invoice")}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -328,16 +330,16 @@ export default function ReceiptScreen({ route }: Props) {
       <Modal visible={cancelOpen} transparent animationType="slide" onRequestClose={() => setCancelOpen(false)}>
         <View style={styles.overlay}>
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Cancel this invoice</Text>
-            <Text style={styles.sheetHint}>Issued invoices are never deleted. This makes a credit note that cancels it, keeps both on record, and takes it off your sales and unpaid bills. Stock is not put back automatically — use Stock adjust if goods were returned.</Text>
-            <TextInput style={styles.input} placeholder="Reason (e.g. wrong patient, service not done)" value={cnReason} onChangeText={setCnReason} />
+            <Text style={styles.sheetTitle}>{tr("Cancel this invoice")}</Text>
+            <Text style={styles.sheetHint}>{tr("Issued invoices are never deleted. This makes a credit note that cancels it, keeps both on record, and takes it off your sales and unpaid bills. Stock is not put back automatically — use Stock adjust if goods were returned.")}</Text>
+            <TextInput style={styles.input} placeholder={tr("Reason (e.g. wrong patient, service not done)")} value={cnReason} onChangeText={setCnReason} />
             {(sale.amountPaid || 0) > 0 ? (
               <TextInput style={styles.input} placeholder={`Money handed back (up to ${naira(sale.amountPaid || 0)})`} keyboardType="decimal-pad" value={cnRefund} onChangeText={setCnRefund} />
             ) : null}
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <TouchableOpacity style={styles.sheetCancel} onPress={() => setCancelOpen(false)}><Text style={styles.sheetCancelText}>Keep invoice</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.sheetCancel} onPress={() => setCancelOpen(false)}><Text style={styles.sheetCancelText}>{tr("Keep invoice")}</Text></TouchableOpacity>
               <TouchableOpacity style={styles.sheetOk} onPress={issueCreditNote} disabled={cnSaving}>
-                {cnSaving ? <ActivityIndicator color="#fff" /> : <Text style={styles.sheetOkText}>Issue credit note</Text>}
+                {cnSaving ? <ActivityIndicator color="#fff" /> : <Text style={styles.sheetOkText}>{tr("Issue credit note")}</Text>}
               </TouchableOpacity>
             </View>
           </View>

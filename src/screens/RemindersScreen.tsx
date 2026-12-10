@@ -8,6 +8,7 @@ import { ActivityIndicator, FlatList, Linking, StyleSheet, Text, TouchableOpacit
 import { useFocusEffect } from '@react-navigation/native';
 import { businessFetch } from '../api/client';
 import { whatsAppLink } from '../utils/casePrint';
+import { useTr } from '../i18n/tr';
 
 const TEAL = '#0D9488';
 interface Item { id: string; kind: string; what: string; due: string; patient?: string; species?: string; patientId?: string; client?: string; phone?: string; remindedAt?: string | null; overdue: boolean }
@@ -22,6 +23,7 @@ export function reminderText(i: Item, clinic?: string): string {
 }
 
 export default function RemindersScreen({ navigation }: { navigation: any }) {
+  const tr = useTr();
   const [items, setItems] = useState<Item[]>([]);
   const [days, setDays] = useState(7);
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export default function RemindersScreen({ navigation }: { navigation: any }) {
       <View style={styles.tabs}>
         {[7, 14, 30].map((d) => (
           <TouchableOpacity key={d} style={[styles.tab, days === d && styles.tabOn]} onPress={() => setDays(d)}>
-            <Text style={[styles.tabText, days === d && { color: '#fff' }]}>Next {d} days</Text>
+            <Text style={[styles.tabText, days === d && { color: '#fff' }]}>{tr('Next {n} days', { n: d })}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -60,8 +62,8 @@ export default function RemindersScreen({ navigation }: { navigation: any }) {
         data={items}
         keyExtractor={(i) => i.kind + i.id}
         contentContainerStyle={{ padding: 16 }}
-        ListHeaderComponent={<Text style={styles.hint}>Overdue items (up to 30 days) are shown in red. Messages go from your own WhatsApp.</Text>}
-        ListEmptyComponent={<Text style={styles.empty}>Nothing due. Add next-due dates to vaccines/deworming and follow-up dates to visits.</Text>}
+        ListHeaderComponent={<Text style={styles.hint}>{tr("Overdue items (up to 30 days) are shown in red. Messages go from your own WhatsApp.")}</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{tr("Nothing due. Add next-due dates to vaccines/deworming and follow-up dates to visits.")}</Text>}
         renderItem={({ item }) => (
           <View style={[styles.card, item.overdue && styles.overdue]}>
             <Text style={styles.title}>{item.patient || 'Patient'}{item.species ? ` (${item.species})` : ''} — {item.what}</Text>
@@ -74,7 +76,7 @@ export default function RemindersScreen({ navigation }: { navigation: any }) {
                 </TouchableOpacity>
               ) : null}
               {item.patientId ? (
-                <TouchableOpacity style={styles.btn} onPress={() => navigation.navigate('PatientDetail', { patientId: item.patientId })}><Text style={styles.btnText}>Open patient</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btn} onPress={() => navigation.navigate('PatientDetail', { patientId: item.patientId })}><Text style={styles.btnText}>{tr("Open patient")}</Text></TouchableOpacity>
               ) : null}
             </View>
           </View>

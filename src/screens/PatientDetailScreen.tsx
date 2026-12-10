@@ -6,6 +6,8 @@
  * in one call, so this screen re-fetches everything after any mutation.
  */
 
+import { staffCan } from '../utils/businessSession';
+import { useTr } from '../i18n/tr';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -64,6 +66,7 @@ const TEAL = '#0D9488';
 const fmt = (d?: string) => d ? new Date(d).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
 export default function PatientDetailScreen({ route, navigation }: Props) {
+  const tr = useTr();
   const patientId: string = route?.params?.patientId;
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,18 +99,22 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const [lxNotes, setLxNotes] = useState(''); const [lxAttachment, setLxAttachment] = useState('');
   const [lxUploading, setLxUploading] = useState(false); const [savingLx, setSavingLx] = useState(false);
 
+  const [clin, setClin] = useState<{ hospitalizations: any[]; surgeries: any[]; grooming: any[]; procedures: any[] } | null>(null);
+
   const fetchPatient = useCallback(async () => {
     setLoading(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, { method: 'GET' });
       if (res.ok && res.body?.data) setPatient(res.body.data);
-      else showAlert('Error', res.body?.message || 'Could not load patient.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not load patient.');
       businessFetch(`/api/v1/practice/patients/${patientId}/invoices`, { method: 'GET' })
         .then((r) => { if (r.ok) setInvoices(r.body?.data || []); }).catch(() => {});
+      businessFetch(`/api/v1/practice/patients/${patientId}/clinical`, { method: 'GET' })
+        .then((r) => { if (r.ok) setClin(r.body?.data || null); }).catch(() => {});
       businessFetch(`/api/v1/business/clinic-use?patientId=${patientId}`, { method: 'GET' })
         .then((r) => { if (r.ok) setUsed(r.body?.data || []); }).catch(() => {});
     } catch {
-      showAlert('Error', 'Could not load patient. Pull to refresh.');
+      showAlert(tr("Error"), tr("Could not load patient. Pull to refresh."));
     } finally {
       setLoading(false);
     }
@@ -126,7 +133,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   };
 
   const submitEdit = async () => {
-    if (!eName.trim()) { showAlert('Name required', 'Enter the patient\'s name.'); return; }
+    if (!eName.trim()) { showAlert(tr("Name required"), 'Enter the patient\'s name.'); return; }
     setSaving(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, {
@@ -139,9 +146,9 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         }),
       });
       if (res.ok && res.body?.success) { setEditOpen(false); await fetchPatient(); }
-      else showAlert('Error', res.body?.message || 'Could not update patient.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not update patient.');
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     } finally {
       setSaving(false);
     }
@@ -152,8 +159,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       'Delete Patient?',
       `This removes ${patient?.name} and all their treatment/vaccination history. This cannot be undone.`,
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: doDelete },
+        { text: tr("Cancel"), style: 'cancel' },
+        { text: tr("Delete"), style: 'destructive', onPress: doDelete },
       ],
     );
   };
@@ -162,9 +169,9 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, { method: 'DELETE' });
       if (res.ok && res.body?.success) navigation.goBack();
-      else showAlert('Error', res.body?.message || 'Could not delete patient.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not delete patient.');
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     }
   };
 
@@ -188,18 +195,43 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     if (mode === 'print') printHtml(html, text);
     else sharePdf(html, docName(kind === 'case' ? 'case-summary' : 'prescription', v), text);
   };
+  // Owner follow-up link: a private page where the owner sees visits, medicines, what is due.
+  const [sharing, setSharing] = useState(false);
+  const shareWithOwner = async () => {
+    if (!patient) return;
+    setSharing(true);
+    try {
+      const res = await businessFetch(`/api/v1/practice/patients/${patient._id}/share`, { method: 'POST' });
+      const url = res.body?.data?.url;
+      if (!res.ok || !url) { showAlert(tr("Could not save"), res.body?.message || tr("Please check your connection and try again.")); return; }
+      const clinicName = patient.clinic?.name || '';
+      const text = `${tr("Hello")}${patient.client?.name ? ` ${patient.client.name}` : ''}. ${tr("You can follow {pet}'s treatment, medicines and next vaccine dates here:", { pet: patient.name })} ${url}${clinicName ? `
+${clinicName}` : ''}`;
+      Linking.openURL(whatsAppLink(patient.client?.phone, text)).catch(() => showAlert(tr("Owner link"), url));
+    } finally { setSharing(false); }
+  };
+  const stopSharing = () => {
+    if (!patient) return;
+    showAlert(tr("Switch off the owner link?"), tr("The owner will no longer be able to open it. You can send a new link later."), [
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Switch off"), style: 'destructive', onPress: async () => {
+        const res = await businessFetch(`/api/v1/practice/patients/${patient._id}/share`, { method: 'DELETE' });
+        if (res.ok) await fetchPatient(); else showAlert(tr("Error"), res.body?.message || tr("Please check your connection and try again."));
+      } },
+    ]);
+  };
   const whatsAppVisit = (v: Treatment) => {
     if (!patient) return;
     Linking.openURL(whatsAppLink(patient.client?.phone, visitWhatsAppText(patient, v, patient.clinic)))
-      .catch(() => showAlert('WhatsApp', 'Could not open WhatsApp on this device.'));
+      .catch(() => showAlert(tr("WhatsApp"), tr("Could not open WhatsApp on this device.")));
   };
   const deleteVisit = (id: string) => {
-    showAlert('Delete visit?', 'Remove this visit record? This cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
+    showAlert(tr("Delete visit?"), tr("Remove this visit record? This cannot be undone."), [
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Delete"), style: 'destructive', onPress: async () => {
         const res = await businessFetch(`/api/v1/practice/treatments/${id}`, { method: 'DELETE' });
         if (res.ok && res.body?.success) await fetchPatient();
-        else showAlert('Error', res.body?.message || 'Could not delete.');
+        else showAlert(tr("Error"), res.body?.message || 'Could not delete.');
       } },
     ]);
   };
@@ -211,7 +243,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   };
 
   const submitVx = async () => {
-    if (!vxName.trim()) { showAlert('Name required', 'Pick the vaccine or product that was given.'); return; }
+    if (!vxName.trim()) { showAlert(tr("Name required"), tr("Pick the vaccine or product that was given.")); return; }
     setSavingVx(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}/vaccinations`, {
@@ -219,9 +251,9 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         body: JSON.stringify({ kind: vxKind, vaccineName: vxName.trim(), dateGiven: vxDate || undefined, nextDueDate: vxNextDue || undefined, doseGiven: vxDose, batchNo: vxBatch, notes: vxNotes }),
       });
       if (res.ok && res.body?.success) { setVxOpen(false); await fetchPatient(); }
-      else showAlert('Error', res.body?.message || 'Could not save vaccination record.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not save vaccination record.');
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     } finally {
       setSavingVx(false);
     }
@@ -235,7 +267,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
 
   const pickLxAttachment = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { showAlert('Permission needed', 'Allow photo access to attach a result.'); return; }
+    if (perm.status !== 'granted') { showAlert(tr("Permission needed"), tr("Allow photo access to attach a result.")); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (result.canceled || !result.assets?.[0]) return;
     setLxUploading(true);
@@ -244,12 +276,12 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       const ext = uri.split('.').pop()?.toLowerCase() || 'jpg';
       const up = await uploadFile('/api/upload/asset', uri, `lab-result.${ext}`, { folder: 'lab-results' }, 'image');
       if (up.ok && up.body?.url) setLxAttachment(up.body.url);
-      else showAlert('Upload failed', up.userMessage || 'Could not upload the file.');
+      else showAlert(tr("Upload failed"), up.userMessage || 'Could not upload the file.');
     } finally { setLxUploading(false); }
   };
 
   const submitLx = async () => {
-    if (!lxTest.trim()) { showAlert('Test name required', 'Enter the test name (e.g. Complete Blood Count).'); return; }
+    if (!lxTest.trim()) { showAlert(tr("Test name required"), tr("Enter the test name (e.g. Complete Blood Count).")); return; }
     setSavingLx(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}/lab`, {
@@ -261,19 +293,19 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
         }),
       });
       if (res.ok && res.body?.success) { setLxOpen(false); await fetchPatient(); }
-      else showAlert('Error', res.body?.message || 'Could not save lab result.');
+      else showAlert(tr("Error"), res.body?.message || 'Could not save lab result.');
     } catch {
-      showAlert('Error', 'Please check your connection and try again.');
+      showAlert(tr("Error"), tr("Please check your connection and try again."));
     } finally { setSavingLx(false); }
   };
 
   const deleteLx = (id: string) => {
-    showAlert('Delete result?', 'Remove this lab result?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: async () => {
+    showAlert(tr("Delete result?"), tr("Remove this lab result?"), [
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Delete"), style: 'destructive', onPress: async () => {
         const res = await businessFetch(`/api/v1/practice/lab/${id}`, { method: 'DELETE' });
         if (res.ok && res.body?.success) await fetchPatient();
-        else showAlert('Error', res.body?.message || 'Could not delete.');
+        else showAlert(tr("Error"), res.body?.message || 'Could not delete.');
       } },
     ]);
   };
@@ -288,44 +320,51 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <Text style={styles.patientName}>{patient.name}</Text>
-          <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
+          {staffCan('reception') ? <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>{tr("Edit")}</Text></TouchableOpacity> : null}
         </View>
         <Text style={styles.patientId}>ID: {patientCode(patient._id)}</Text>
-        {patient.client?.name ? <Text style={styles.infoLine}>Owner: {patient.client.name}{patient.client.phone ? ` · ${patient.client.phone}` : ''}</Text> : null}
-        {patient.allergies ? <Text style={styles.allergy}>Allergies / alerts: {patient.allergies}</Text> : null}
-        <Text style={styles.infoLine}>{[patient.species, patient.breed, patient.sex && patient.sex !== 'unknown' ? sexLabel(patient.sex, patient.neutered) : ''].filter(Boolean).join(' · ') || 'No details yet'}</Text>
-        {patient.isGroup && patient.groupCount ? <Text style={styles.infoLine}>Flock / herd: {patient.groupCount}</Text> : null}
-        {patient.dob ? <Text style={styles.infoLine}>Born {fmt(patient.dob)} ({ageText(patient.dob)})</Text> : null}
+        {patient.client?.name ? <Text style={styles.infoLine}>{tr("Owner")}: {patient.client.name}{patient.client.phone ? ` · ${patient.client.phone}` : ''}</Text> : null}
+        {patient.allergies ? <Text style={styles.allergy}>{tr("Allergies / alerts")}: {patient.allergies}</Text> : null}
+        <Text style={styles.infoLine}>{[patient.species ? tr(patient.species) : '', patient.breed, patient.sex && patient.sex !== 'unknown' ? sexLabel(patient.sex, patient.neutered) : ''].filter(Boolean).join(' · ') || tr('No details yet')}</Text>
+        {patient.isGroup && patient.groupCount ? <Text style={styles.infoLine}>{tr("Flock / herd")}: {patient.groupCount}</Text> : null}
+        {patient.dob ? <Text style={styles.infoLine}>{tr("Born")} {fmt(patient.dob)} ({ageText(patient.dob)})</Text> : null}
         {patient.weightKg ? <Text style={styles.infoLine}>{patient.weightKg} kg</Text> : null}
         {patient.color ? <Text style={styles.infoLine}>{patient.color}</Text> : null}
-        {patient.microchipId ? <Text style={styles.infoLine}>Microchip: {patient.microchipId}</Text> : null}
-        {patient.diet ? <Text style={styles.infoLine}>Diet: {patient.diet}</Text> : null}
+        {patient.microchipId ? <Text style={styles.infoLine}>{tr("Microchip")}: {patient.microchipId}</Text> : null}
+        {patient.diet ? <Text style={styles.infoLine}>{tr("Diet")}: {patient.diet}</Text> : null}
         {patient.notes ? <Text style={styles.notes}>{patient.notes}</Text> : null}
-        <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Patient</Text></TouchableOpacity>
+        {staffCan('reception') || staffCan('clinical') ? <View style={styles.shareBox}>
+          <TouchableOpacity style={styles.shareBtn} onPress={shareWithOwner} disabled={sharing}>
+            <Text style={styles.shareBtnText}>{sharing ? tr("Preparing link…") : tr("Send owner follow-up link")}</Text>
+          </TouchableOpacity>
+          <Text style={styles.shareHint}>{tr("The owner sees visits, medicines, instructions, vaccines due and lab results on their phone. No login.")}{(patient as any).shareEnabled ? ` ${tr("Opened {n} times.", { n: (patient as any).shareViews || 0 })}` : ''}</Text>
+          {(patient as any).shareEnabled ? <Text style={styles.shareOff} onPress={stopSharing}>{tr("Switch off the owner link")}</Text> : null}
+        </View> : null}
+        {staffCan('reception') ? <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>{tr("Delete Patient")}</Text></TouchableOpacity> : null}
       </View>
 
       <WeightChart points={patient.treatments.filter((t) => t.weightKg).map((t) => ({ date: t.date, weightKg: t.weightKg as number }))} />
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Vaccines · Deworming · Flea/Tick</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>{tr("Vaccines · Deworming · Flea/Tick")}</Text>
+        {staffCan('clinical') ? <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
       </View>
       {patient.vaccinations.length === 0 ? (
-        <Text style={styles.empty}>No vaccination records yet.</Text>
+        <Text style={styles.empty}>{tr("No vaccination records yet.")}</Text>
       ) : patient.vaccinations.map((v) => (
         <View key={v._id} style={styles.entryCard}>
           <Text style={styles.entryTitle}>{v.vaccineName}{v.doseGiven ? ` · ${v.doseGiven}` : ''}</Text>
-          <Text style={styles.entryMeta}>Given {fmt(v.dateGiven)}{v.nextDueDate ? ` · Next due ${fmt(v.nextDueDate)}` : ''}{v.batchNo ? ` · Batch ${v.batchNo}` : ''}</Text>
+          <Text style={styles.entryMeta}>{tr('Given')} {fmt(v.dateGiven)}{v.nextDueDate ? ` · ${tr('Next due')} ${fmt(v.nextDueDate)}` : ''}{v.batchNo ? ` · ${tr('Batch')} ${v.batchNo}` : ''}</Text>
           {v.notes ? <Text style={styles.entryNotes}>{v.notes}</Text> : null}
         </View>
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Visits & Treatment</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => openVisit()}><Text style={styles.addBtnText}>+ New visit</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>{tr("Visits & Treatment")}</Text>
+        {staffCan('clinical') ? <TouchableOpacity style={styles.addBtn} onPress={() => openVisit()}><Text style={styles.addBtnText}>{tr("+ New visit")}</Text></TouchableOpacity> : null}
       </View>
       {patient.treatments.length === 0 ? (
-        <Text style={styles.empty}>No visits yet. Tap “+ New visit” to record a consultation.</Text>
+        <Text style={styles.empty}>{tr("No visits yet. Tap “+ New visit” to record a consultation.")}</Text>
       ) : patient.treatments.map((t) => {
         const vit = vitalsList(t.vitals);
         const abnormal = (t.systemExams || []).filter((e) => e.finding === 'abnormal');
@@ -333,7 +372,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           <View key={t._id} style={styles.entryCard}>
             <View style={styles.rowBetween}>
               <Text style={[styles.entryTitle, { flex: 1 }]}>{t.reason || t.visitType || 'Visit'} · {fmt(t.date)}</Text>
-              <TouchableOpacity onPress={() => openVisit(t)}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => openVisit(t)}><Text style={styles.editLink}>{tr("Edit")}</Text></TouchableOpacity>
             </View>
             {t.weightKg ? <Text style={styles.entryMeta}>{t.weightKg} kg</Text> : null}
             {vit.length ? <Text style={styles.entryMeta}>{vit.join(' · ')}</Text> : null}
@@ -347,24 +386,24 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
             {t.followUpDate ? <Text style={styles.entryMeta}>Follow-up: {fmt(t.followUpDate)}</Text> : null}
             {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>{a.label || `File ${i + 1}`}</Text>)}
             {t.notes ? <Text style={styles.entryNotes}>{t.notes}</Text> : null}
-            {t.createdByName ? <Text style={styles.entryNotes}>By {t.createdByName}</Text> : null}
+            {t.createdByName ? <Text style={styles.entryNotes}>{tr('By {name}', { name: t.createdByName })}</Text> : null}
             <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'pdf')}><Text style={styles.actText}>Case PDF</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'rx', 'pdf')}><Text style={styles.actText}>℞ Prescription</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>Print</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.actBtn, { borderColor: '#25D366' }]} onPress={() => whatsAppVisit(t)}><Text style={[styles.actText, { color: '#128C7E' }]}>WhatsApp owner</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.actBtn, { borderColor: '#4338CA' }]} onPress={() => billVisit(t)}><Text style={[styles.actText, { color: '#4338CA' }]}>Bill</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => deleteVisit(t._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'pdf')}><Text style={styles.actText}>{tr("Case PDF")}</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'rx', 'pdf')}><Text style={styles.actText}>{tr("℞ Prescription")}</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>{tr("Print")}</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.actBtn, { borderColor: '#25D366' }]} onPress={() => whatsAppVisit(t)}><Text style={[styles.actText, { color: '#128C7E' }]}>{tr("WhatsApp owner")}</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.actBtn, { borderColor: '#4338CA' }]} onPress={() => billVisit(t)}><Text style={[styles.actText, { color: '#4338CA' }]}>{tr("Bill")}</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => deleteVisit(t._id)}><Text style={styles.deleteSmall}>{tr("Delete")}</Text></TouchableOpacity>
             </View>
           </View>
         );
       })}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Items used from store</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => patient && navigation.navigate('ClinicUse', { patient: { _id: patient._id, name: patient.name, species: patient.species } })}><Text style={styles.addBtnText}>+ Record use</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>{tr("Items used from store")}</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={() => patient && navigation.navigate('ClinicUse', { patient: { _id: patient._id, name: patient.name, species: patient.species } })}><Text style={styles.addBtnText}>{tr("+ Record use")}</Text></TouchableOpacity>
       </View>
-      {used.length === 0 ? <Text style={styles.empty}>Drugs, fluids and consumables used on this patient appear here.</Text> : used.slice(0, 10).map((u) => (
+      {used.length === 0 ? <Text style={styles.empty}>{tr("Drugs, fluids and consumables used on this patient appear here.")}</Text> : used.slice(0, 10).map((u) => (
         <View key={u.usage} style={styles.entryCard}>
           <Text style={styles.entryTitle}>{fmt(u.at)} · {u.by}</Text>
           <Text style={styles.entryMeta}>{u.items.map((i: any) => `${i.name} × ${i.quantity}`).join(', ')}{u.note ? ` · ${u.note}` : ''}</Text>
@@ -372,10 +411,10 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Bills & Payments</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => billVisit()}><Text style={styles.addBtnText}>+ New bill</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>{tr("Bills & Payments")}</Text>
+        <TouchableOpacity style={styles.addBtn} onPress={() => billVisit()}><Text style={styles.addBtnText}>{tr("+ New bill")}</Text></TouchableOpacity>
       </View>
-      {invoices.length === 0 ? <Text style={styles.empty}>No bills yet. Tap “Bill” on a visit.</Text> : invoices.map((inv) => (
+      {invoices.length === 0 ? <Text style={styles.empty}>{tr("No bills yet. Tap “Bill” on a visit.")}</Text> : invoices.map((inv) => (
         <View key={inv._id} style={styles.entryCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.entryTitle}>{fmt(inv.createdAt)} · {money(inv.total)}</Text>
@@ -383,20 +422,20 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               {inv.paymentStatus === 'paid' ? 'PAID' : inv.paymentStatus === 'part_paid' ? 'PART PAID' : 'UNPAID'}
             </Text>
           </View>
-          {inv.balance > 0 ? <Text style={[styles.entryMeta, { color: '#B91C1C', fontWeight: '800' }]}>Balance {money(inv.balance)}</Text> : null}
+          {inv.balance > 0 ? <Text style={[styles.entryMeta, { color: '#B91C1C', fontWeight: '800' }]}>{tr('Balance')} {money(inv.balance)}</Text> : null}
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.actBtn} onPress={() => navigation.navigate('Receipt', { saleId: inv._id })}><Text style={styles.actText}>View / print</Text></TouchableOpacity>
-            {inv.balance > 0 ? <TouchableOpacity style={styles.actBtn} onPress={() => setPaying(inv)}><Text style={styles.actText}>Record payment</Text></TouchableOpacity> : null}
+            <TouchableOpacity style={styles.actBtn} onPress={() => navigation.navigate('Receipt', { saleId: inv._id })}><Text style={styles.actText}>{tr("View / print")}</Text></TouchableOpacity>
+            {inv.balance > 0 ? <TouchableOpacity style={styles.actBtn} onPress={() => setPaying(inv)}><Text style={styles.actText}>{tr("Record payment")}</Text></TouchableOpacity> : null}
           </View>
         </View>
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>Lab Results</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={openAddLx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
+        <Text style={styles.sectionTitle}>{tr("Lab Results")}</Text>
+        {staffCan('lab') ? <TouchableOpacity style={styles.addBtn} onPress={openAddLx}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
       </View>
       {(!patient.labResults || patient.labResults.length === 0) ? (
-        <Text style={styles.empty}>No lab results yet.</Text>
+        <Text style={styles.empty}>{tr("No lab results yet.")}</Text>
       ) : patient.labResults.map((l) => (
         <View key={l._id} style={styles.entryCard}>
           <View style={styles.rowBetween}>
@@ -404,15 +443,35 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
             <Text style={[styles.statusPill, { color: statusColor[l.status || 'pending'], borderColor: statusColor[l.status || 'pending'] }]}>{(l.status || 'pending').toUpperCase()}</Text>
           </View>
           <Text style={styles.entryMeta}>{[l.sampleType, fmt(l.performedAt)].filter(Boolean).join(' · ')}{l.technicianName ? ` · ${l.technicianName}` : ''}</Text>
-          {l.results ? <Text style={styles.entryMeta}>Results: {l.results}</Text> : null}
-          {l.referenceRange ? <Text style={styles.entryMeta}>Reference: {l.referenceRange}</Text> : null}
+          {l.results ? <Text style={styles.entryMeta}>{tr('Results')}: {l.results}</Text> : null}
+          {l.referenceRange ? <Text style={styles.entryMeta}>{tr('Reference')}: {l.referenceRange}</Text> : null}
           {l.notes ? <Text style={styles.entryNotes}>{l.notes}</Text> : null}
           <View style={styles.rowBetween}>
-            {l.attachmentUrl ? <Text style={styles.attachLink} onPress={() => Linking.openURL(l.attachmentUrl!)}>View attachment</Text> : <Text style={styles.entryNotes}>No file attached</Text>}
-            <TouchableOpacity onPress={() => deleteLx(l._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
+            {l.attachmentUrl ? <Text style={styles.attachLink} onPress={() => Linking.openURL(l.attachmentUrl!)}>{tr("View attachment")}</Text> : <Text style={styles.entryNotes}>{tr("No file attached")}</Text>}
+            <TouchableOpacity onPress={() => deleteLx(l._id)}><Text style={styles.deleteSmall}>{tr("Delete")}</Text></TouchableOpacity>
           </View>
         </View>
       ))}
+
+      <View style={styles.rowBetween}>
+        <Text style={styles.sectionTitle}>{tr("Ward, surgery & grooming")}</Text>
+        {staffCan('clinical') ? <TouchableOpacity style={styles.addBtn} onPress={() => navigation.navigate('Clinical', { tab: 'surgery' })}><Text style={styles.addBtnText}>{tr("Open")}</Text></TouchableOpacity> : null}
+      </View>
+      {(() => {
+        const items: { key: string; when: string; title: string; meta: string }[] = [];
+        (clin?.surgeries || []).forEach((x: any) => items.push({ key: 's' + x._id, when: x.date || x.createdAt, title: `${tr('Surgery')}: ${x.procedure}`, meta: [x.category ? tr(x.category) : null, x.surgeon, x.anaesthesia, x.outcome ? tr(x.outcome.charAt(0).toUpperCase() + x.outcome.slice(1)) : null].filter(Boolean).join(' · ') }));
+        (clin?.hospitalizations || []).forEach((x: any) => items.push({ key: 'h' + x._id, when: x.admittedAt, title: `${tr('Ward')}: ${x.reason || tr('Admitted')}`, meta: [x.ward, x.status === 'discharged' ? `${tr('Discharged')} ${fmt(x.dischargedAt)}` : tr('In ward now')].filter(Boolean).join(' · ') }));
+        (clin?.grooming || []).forEach((x: any) => items.push({ key: 'g' + x._id, when: x.date, title: `${tr('Grooming')}: ${x.service}`, meta: '' }));
+        (clin?.procedures || []).forEach((x: any) => items.push({ key: 'p' + x._id, when: x.date, title: `${tr(x.category)}${x.title ? ': ' + x.title : ''}`, meta: '' }));
+        items.sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime());
+        if (!items.length) return <Text style={styles.empty}>{tr("No ward stays, surgeries or grooming yet.")}</Text>;
+        return items.map((it) => (
+          <View key={it.key} style={styles.entryCard}>
+            <Text style={styles.entryTitle}>{it.title}</Text>
+            <Text style={styles.entryMeta}>{[fmt(it.when), it.meta].filter(Boolean).join(' · ')}</Text>
+          </View>
+        ));
+      })()}
     </ScrollView>
 
     <RecordPaymentModal sale={paying} onClose={() => setPaying(null)} onSaved={fetchPatient} />
@@ -421,25 +480,25 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
       <View style={styles.modalOverlay}>
         <ScrollView style={styles.modalCard}>
-          <Text style={styles.modalTitle}>Edit Patient</Text>
-          <TextInput style={styles.input} placeholder="Patient name" value={eName} onChangeText={setEName} />
-          <Dropdown label="Species" value={eSpecies} onChange={(v) => { setESpecies(v); setEBreed(''); }} options={SPECIES} placeholder="Pick species" />
-          <Dropdown label="Breed" value={eBreed} onChange={setEBreed} options={breedsFor(eSpecies)} placeholder="Pick breed" />
-          <Dropdown label="Sex" value={eSex} onChange={setESex} options={SEX} allowFreeText={false} />
+          <Text style={styles.modalTitle}>{tr("Edit Patient")}</Text>
+          <TextInput style={styles.input} placeholder={tr("Patient name")} value={eName} onChangeText={setEName} />
+          <Dropdown label={tr("Species")} value={eSpecies} onChange={(v) => { setESpecies(v); setEBreed(''); }} options={SPECIES} placeholder={tr("Pick species")} />
+          <Dropdown label={tr("Breed")} value={eBreed} onChange={setEBreed} options={breedsFor(eSpecies)} placeholder={tr("Pick breed")} />
+          <Dropdown label={tr("Sex")} value={eSex} onChange={setESex} options={SEX} allowFreeText={false} />
           {GROUP_SPECIES.includes(eSpecies) ? (
-            <TextInput style={styles.input} placeholder="Number in flock / herd / pond (leave blank for one animal)" keyboardType="number-pad" value={eGroupCount} onChangeText={setEGroupCount} />
+            <TextInput style={styles.input} placeholder={tr("Number in flock / herd / pond (leave blank for one animal)")} keyboardType="number-pad" value={eGroupCount} onChangeText={setEGroupCount} />
           ) : null}
-          <TextInput style={styles.input} placeholder="Date of birth (YYYY-MM-DD)" value={eDob} onChangeText={setEDob} />
-          <TextInput style={styles.input} placeholder="Weight (kg)" keyboardType="numeric" value={eWeight} onChangeText={setEWeight} />
-          <TextInput style={styles.input} placeholder="Color/markings" value={eColor} onChangeText={setEColor} />
-          <TextInput style={styles.input} placeholder="Microchip ID" value={eMicrochip} onChangeText={setEMicrochip} />
-          <TextInput style={[styles.input, { borderColor: '#FCA5A5' }]} placeholder="Allergies / alerts (e.g. penicillin, aggressive, MDR1+)" value={eAllergies} onChangeText={setEAllergies} />
-          <TextInput style={styles.input} placeholder="Diet / feed" value={eDiet} onChangeText={setEDiet} />
-          <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={eNotes} onChangeText={setENotes} />
+          <TextInput style={styles.input} placeholder={tr("Date of birth (YYYY-MM-DD)")} value={eDob} onChangeText={setEDob} />
+          <TextInput style={styles.input} placeholder={tr("Weight (kg)")} keyboardType="numeric" value={eWeight} onChangeText={setEWeight} />
+          <TextInput style={styles.input} placeholder={tr("Color/markings")} value={eColor} onChangeText={setEColor} />
+          <TextInput style={styles.input} placeholder={tr("Microchip ID")} value={eMicrochip} onChangeText={setEMicrochip} />
+          <TextInput style={[styles.input, { borderColor: '#FCA5A5' }]} placeholder={tr("Allergies / alerts (e.g. penicillin, aggressive, MDR1+)")} value={eAllergies} onChangeText={setEAllergies} />
+          <TextInput style={styles.input} placeholder={tr("Diet / feed")} value={eDiet} onChangeText={setEDiet} />
+          <TextInput style={[styles.input, { minHeight: 70, textAlignVertical: 'top' }]} placeholder={tr("Notes")} multiline value={eNotes} onChangeText={setENotes} />
           <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditOpen(false)}><Text style={styles.cancelBtnText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setEditOpen(false)}><Text style={styles.cancelBtnText}>{tr("Cancel")}</Text></TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} disabled={saving} onPress={submitEdit}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
+              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>{tr("Save")}</Text>}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -450,7 +509,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     <Modal visible={vxOpen} transparent animationType="slide" onRequestClose={() => setVxOpen(false)}>
       <View style={styles.modalOverlay}>
         <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled">
-          <Text style={styles.modalTitle}>New Preventive Care Record</Text>
+          <Text style={styles.modalTitle}>{tr("New Preventive Care Record")}</Text>
           <View style={styles.statusRow}>
             {PREVENTIVE_KINDS.map((k) => (
               <TouchableOpacity key={k.value} style={[styles.statusChip, vxKind === k.value && { backgroundColor: TEAL, borderColor: TEAL }]} onPress={() => { setVxKind(k.value); setVxName(''); }}>
@@ -459,11 +518,11 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
             ))}
           </View>
           <Dropdown label={vxKind === 'vaccination' ? 'Vaccine' : 'Product'} value={vxName} onChange={setVxName}
-            options={vxKind === 'vaccination' ? VACCINES : vxKind === 'deworming' ? DEWORMERS : ECTOPARASITICIDES} placeholder="Pick or type" />
-          <TextInput style={styles.input} placeholder="Dose given (e.g. 1 tab, 2 ml) — optional" value={vxDose} onChangeText={setVxDose} />
-          {vxKind === 'vaccination' ? <TextInput style={styles.input} placeholder="Batch / lot no. (optional)" value={vxBatch} onChangeText={setVxBatch} /> : null}
-          <TextInput style={styles.input} placeholder="Date given (YYYY-MM-DD)" value={vxDate} onChangeText={setVxDate} />
-          <Text style={styles.fieldLabel}>Next due (owner + you get a reminder)</Text>
+            options={vxKind === 'vaccination' ? VACCINES : vxKind === 'deworming' ? DEWORMERS : ECTOPARASITICIDES} placeholder={tr("Pick or type")} />
+          <TextInput style={styles.input} placeholder={tr("Dose given (e.g. 1 tab, 2 ml) — optional")} value={vxDose} onChangeText={setVxDose} />
+          {vxKind === 'vaccination' ? <TextInput style={styles.input} placeholder={tr("Batch / lot no. (optional)")} value={vxBatch} onChangeText={setVxBatch} /> : null}
+          <TextInput style={styles.input} placeholder={tr("Date given (YYYY-MM-DD)")} value={vxDate} onChangeText={setVxDate} />
+          <Text style={styles.fieldLabel}>{tr("Next due (owner + you get a reminder)")}</Text>
           <View style={styles.statusRow}>
             {[['2 wks', 14], ['3 wks', 21], ['1 mo', 30], ['3 mo', 91], ['6 mo', 182], ['1 yr', 365]].map(([l, d]) => (
               <TouchableOpacity key={l as string} style={styles.statusChip} onPress={() => {
@@ -472,12 +531,12 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               }}><Text style={styles.statusChipText}>{l}</Text></TouchableOpacity>
             ))}
           </View>
-          <TextInput style={styles.input} placeholder="Next due date (YYYY-MM-DD, optional)" value={vxNextDue} onChangeText={setVxNextDue} />
-          <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={vxNotes} onChangeText={setVxNotes} />
+          <TextInput style={styles.input} placeholder={tr("Next due date (YYYY-MM-DD, optional)")} value={vxNextDue} onChangeText={setVxNextDue} />
+          <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder={tr("Notes")} multiline value={vxNotes} onChangeText={setVxNotes} />
           <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setVxOpen(false)}><Text style={styles.cancelBtnText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setVxOpen(false)}><Text style={styles.cancelBtnText}>{tr("Cancel")}</Text></TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} disabled={savingVx} onPress={submitVx}>
-              {savingVx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
+              {savingVx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>{tr("Save")}</Text>}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -488,13 +547,13 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     <Modal visible={lxOpen} transparent animationType="slide" onRequestClose={() => setLxOpen(false)}>
       <View style={styles.modalOverlay}>
         <ScrollView style={styles.modalCard}>
-          <Text style={styles.modalTitle}>New Lab Result</Text>
-          <TextInput style={styles.input} placeholder="Test name (e.g. Complete Blood Count)" value={lxTest} onChangeText={setLxTest} />
-          <TextInput style={styles.input} placeholder="Sample type (e.g. Blood, Urine)" value={lxSample} onChangeText={setLxSample} />
-          <TextInput style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} placeholder="Results / findings" multiline value={lxResults} onChangeText={setLxResults} />
-          <TextInput style={styles.input} placeholder="Reference range (optional)" value={lxRef} onChangeText={setLxRef} />
+          <Text style={styles.modalTitle}>{tr("New Lab Result")}</Text>
+          <TextInput style={styles.input} placeholder={tr("Test name (e.g. Complete Blood Count)")} value={lxTest} onChangeText={setLxTest} />
+          <TextInput style={styles.input} placeholder={tr("Sample type (e.g. Blood, Urine)")} value={lxSample} onChangeText={setLxSample} />
+          <TextInput style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} placeholder={tr("Results / findings")} multiline value={lxResults} onChangeText={setLxResults} />
+          <TextInput style={styles.input} placeholder={tr("Reference range (optional)")} value={lxRef} onChangeText={setLxRef} />
 
-          <Text style={styles.fieldLabel}>Status</Text>
+          <Text style={styles.fieldLabel}>{tr("Status")}</Text>
           <View style={styles.statusRow}>
             {LAB_STATUSES.map((s) => (
               <TouchableOpacity key={s} style={[styles.statusChip, lxStatus === s && { backgroundColor: statusColor[s], borderColor: statusColor[s] }]} onPress={() => setLxStatus(s)}>
@@ -503,18 +562,18 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
             ))}
           </View>
 
-          <TextInput style={styles.input} placeholder="Uploaded by (technician name)" value={lxTech} onChangeText={setLxTech} />
-          <TextInput style={styles.input} placeholder="Date performed (YYYY-MM-DD, optional)" value={lxDate} onChangeText={setLxDate} />
-          <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={lxNotes} onChangeText={setLxNotes} />
+          <TextInput style={styles.input} placeholder={tr("Uploaded by (technician name)")} value={lxTech} onChangeText={setLxTech} />
+          <TextInput style={styles.input} placeholder={tr("Date performed (YYYY-MM-DD, optional)")} value={lxDate} onChangeText={setLxDate} />
+          <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder={tr("Notes")} multiline value={lxNotes} onChangeText={setLxNotes} />
 
           <TouchableOpacity style={styles.attachBtn} onPress={pickLxAttachment} disabled={lxUploading}>
             {lxUploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.attachBtnText}>{lxAttachment ? '✓ Photo attached — change' : 'Attach result photo'}</Text>}
           </TouchableOpacity>
 
           <View style={styles.modalActions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setLxOpen(false)}><Text style={styles.cancelBtnText}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setLxOpen(false)}><Text style={styles.cancelBtnText}>{tr("Cancel")}</Text></TouchableOpacity>
             <TouchableOpacity style={styles.confirmBtn} disabled={savingLx} onPress={submitLx}>
-              {savingLx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>Save</Text>}
+              {savingLx ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmBtnText}>{tr("Save")}</Text>}
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -525,6 +584,11 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  shareBox: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F4F4F5' },
+  shareBtn: { backgroundColor: '#0F766E', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  shareBtnText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+  shareHint: { color: '#71717A', fontSize: 12, marginTop: 6, lineHeight: 17 },
+  shareOff: { color: '#B91C1C', fontSize: 12, fontWeight: '600', marginTop: 6 },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },
 

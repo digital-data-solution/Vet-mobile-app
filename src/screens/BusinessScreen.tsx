@@ -122,17 +122,19 @@ export default function BusinessScreen({ navigation }: Props) {
   type DeptItem = { icon: string; title: string; desc: string; route: string; params?: any; show?: boolean; badge?: number };
   const records = !isStaff || !!perms?.reception || !!perms?.clinical || !!perms?.lab;
   const clinicalOk = !isStaff || !!perms?.clinical;
+  const receptionOk = !isStaff || !!perms?.reception;
+  const frontOrVet = receptionOk || clinicalOk;
   const labOk = !isStaff || !!perms?.lab || !!perms?.clinical;
   const low = status?.lowStockCount || 0;
   const allDepts: { key: string; icon: string; title: string; items: DeptItem[]; badge?: number }[] = [
     { key: 'reception', icon: 'person-add-outline', title: 'Reception', items: [
-      { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: records },
-      { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: records },
-      { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: records },
+      { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: frontOrVet },
+      { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: receptionOk },
+      { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: frontOrVet },
     ] },
     { key: 'consult', icon: 'medkit-outline', title: 'Consultation', items: [
-      { icon: 'document-text-outline', title: 'Patient records', desc: 'History, examination, diagnosis, treatment and prescriptions', route: 'PracticeRecords', show: records },
-      { icon: 'shield-checkmark-outline', title: 'Vaccinations due', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: records },
+      { icon: 'document-text-outline', title: 'Patient records', desc: 'History, examination, diagnosis, treatment and prescriptions', route: 'PracticeRecords', show: clinicalOk },
+      { icon: 'shield-checkmark-outline', title: 'Vaccinations due', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: clinicalOk },
       { icon: 'pricetags-outline', title: 'Fee list', desc: 'Your prices for services', route: 'FeeList', show: !isStaff },
     ] },
     { key: 'lab', icon: 'flask-outline', title: 'Laboratory', items: [
@@ -157,11 +159,11 @@ export default function BusinessScreen({ navigation }: Props) {
     ] },
     { key: 'grooming', icon: 'water-outline', title: 'Grooming & Boarding', items: [
       { icon: 'water-outline', title: 'Grooming', desc: 'Grooming records and notes', route: 'Clinical', params: { tab: 'grooming' }, show: clinicalOk },
-      { icon: 'calendar-outline', title: 'Boarding bookings', desc: 'Book stays in the diary', route: 'Diary', show: records },
+      { icon: 'calendar-outline', title: 'Boarding bookings', desc: 'Book stays in the diary', route: 'Diary', show: receptionOk },
     ] },
     { key: 'billing', icon: 'card-outline', title: 'Billing & Sales', items: [
       { icon: 'receipt-outline', title: 'Record a Sale', desc: 'Ring up items — stock updates instantly', route: 'RecordSale', show: can('sell') },
-      { icon: 'wallet-outline', title: 'Unpaid bills', desc: 'Balances owed by clients', route: 'Outstanding', show: records },
+      { icon: 'wallet-outline', title: 'Unpaid bills', desc: 'Balances owed by clients', route: 'Outstanding', show: receptionOk },
       { icon: 'today-outline', title: 'Day Close & Reports', desc: 'Balance the till, close each day, monthly CSV', route: 'DayReport', show: can('viewReports') },
     ] },
     { key: 'reports', icon: 'bar-chart-outline', title: 'Reports', items: [
@@ -200,7 +202,7 @@ export default function BusinessScreen({ navigation }: Props) {
       {isTrial ? (
         <View style={styles.trialBar}>
           <Text style={styles.trialTitle}>{tr(trialDays === 1 ? 'Free trial · {n} day left' : 'Free trial · {n} days left', { n: trialDays })}</Text>
-          <Text style={styles.trialText}>{tr("This is your own clinic space, free for 30 days. Start by adding your products in Inventory, then record your first sale. Only you can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>
+          <Text style={styles.trialText}>{tr("This is your own clinic space. Start with Reception: add a client and their animal, then open the patient to record visits, vaccines and lab results. Only your team can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>
           <Pressable onPress={() => clearStaffSession()} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
             <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Exit trial")}</Text>
           </Pressable>
@@ -216,8 +218,8 @@ export default function BusinessScreen({ navigation }: Props) {
       {isStaff ? (
         <View style={styles.repBar}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.repLabel}>Signed in as{staffAuth?.businessName ? ` · ${staffAuth.businessName}` : ''}</Text>
-            <Text style={styles.repName}>{staffAuth?.name}{staffAuth?.role ? ` · ${staffAuth.role}` : ''}</Text>
+            <Text style={styles.repLabel}>{tr("Signed in as")}{staffAuth?.businessName ? ` · ${staffAuth.businessName}` : ''}</Text>
+            <Text style={styles.repName}>{staffAuth?.name}{staffAuth?.role ? ` · ${tr(staffAuth.role === 'manager' ? 'Manager' : 'Staff')}` : ''}</Text>
           </View>
           <TouchableOpacity style={styles.repBtnGhost} onPress={staffLogout}><Text style={styles.repBtnGhostText}>{tr("Log out")}</Text></TouchableOpacity>
         </View>
@@ -233,7 +235,7 @@ export default function BusinessScreen({ navigation }: Props) {
       )}
 
       {/* Today */}
-      {status && (
+      {status && (!isStaff || !!perms?.viewReports || !!perms?.sell) && (
         <View style={styles.statCard}>
           <Text style={styles.statBig}>{money(status.today.total)}</Text>
           <Text style={styles.statSub}>{tr(status.today.count === 1 ? '{n} sale today' : '{n} sales today', { n: status.today.count })}</Text>
@@ -318,13 +320,13 @@ const styles = StyleSheet.create({
   content:   { padding: 16, paddingBottom: 40 },
   center:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },
 
-  repBar:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EEF2FF', borderRadius: 14, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#C7D2FE' },
-  repLabel:{ fontSize: 11, color: '#6366F1', fontWeight: '700', textTransform: 'uppercase' },
-  repName: { fontSize: 17, fontWeight: '900', color: '#3730A3', marginTop: 2 },
-  repBtn:  { backgroundColor: '#4338CA', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
-  repBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  repBar:  { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, marginBottom: 14, borderWidth: 1, borderColor: '#E4E4E7' },
+  repLabel:{ fontSize: 11, color: '#71717A', fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  repName: { fontSize: 16, fontWeight: '700', color: '#18181B', marginTop: 2 },
+  repBtn:  { backgroundColor: '#FFFFFF', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#D4D4D8' },
+  repBtnText: { color: '#18181B', fontWeight: '600', fontSize: 13 },
   repBtnGhost: { paddingHorizontal: 10, paddingVertical: 8, marginLeft: 6 },
-  repBtnGhostText: { color: '#4338CA', fontWeight: '800', fontSize: 13 },
+  repBtnGhostText: { color: '#0F766E', fontWeight: '600', fontSize: 13 },
 
   statCard: { backgroundColor: '#fff', borderRadius: 16, padding: 20, marginBottom: 14, borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'center' },
   statBig:  { fontSize: 34, fontWeight: '900', color: '#111827' },
