@@ -34,9 +34,10 @@ import {
 } from '../constants/clinicalOptions';
 import {
   ageText, caseSummaryHtml, prescriptionHtml, visitWhatsAppText, whatsAppLink, vitalsList, rxLine, type Clinic, type Visit,
-  vaccinationCertificateHtml, healthCertificateHtml, type Certificate,
+  vaccinationCertificateHtml, healthCertificateHtml, type Certificate, estimateHtml, consentHtml, type EstimateDoc, type ConsentDoc,
 } from '../utils/casePrint';
 import HealthCertModal from '../components/HealthCertModal';
+import ConsentModal from '../components/ConsentModal';
 import { printHtml, sharePdf } from '../utils/print';
 
 type Treatment = Visit;
@@ -106,6 +107,9 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
 
   const [labReqOpen, setLabReqOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [docs, setDocs] = useState<{ estimates: EstimateDoc[]; consents: ConsentDoc[] }>({ estimates: [], consents: [] });
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [approveEst, setApproveEst] = useState<EstimateDoc | null>(null);
   const [probText, setProbText] = useState<string | null>(null);
   const [probChronic, setProbChronic] = useState(false);
   const [showResolved, setShowResolved] = useState(false);
@@ -117,6 +121,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       const res = await businessFetch(`/api/v1/practice/patients/${patientId}`, { method: 'GET' });
       if (res.ok && res.body?.data) setPatient(res.body.data);
       else showAlert(tr("Error"), res.body?.message || 'Could not load patient.');
+      businessFetch(`/api/v1/practice/patients/${patientId}/documents`, { method: 'GET' })
+        .then((r) => { if (r.ok && r.body?.data) setDocs(r.body.data); }).catch(() => {});
       businessFetch(`/api/v1/practice/patients/${patientId}/invoices`, { method: 'GET' })
         .then((r) => { if (r.ok) setInvoices(r.body?.data || []); }).catch(() => {});
       // Opening the record clears this patient's "lab results ready" alert for doctors.
@@ -224,6 +230,16 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       } },
     ]);
   };
+
+  // ── Estimates & consent ──
+  const liteForNav = () => { if (!patient) return null; const { treatments, vaccinations, labResults, clinic, ...lite } = patient; return lite; };
+  const printEstimate = (e: EstimateDoc) => { if (patient) printHtml(estimateHtml(patient, e, patient.clinic), `${e.number} · ${patient.name}`); };
+  const printConsent = (c: ConsentDoc) => { if (patient) printHtml(consentHtml(patient, c, patient.clinic), `${c.number} · ${patient.name}`); };
+  const declineEstimate = async (e: EstimateDoc) => {
+    const res = await businessFetch(`/api/v1/practice/estimates/${e._id}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decline' }) });
+    if (res.ok) fetchPatient();
+  };
+  const estStatus: Record<string, string> = { draft: 'Waiting for owner', approved: 'Approved by owner', declined: 'Declined', billed: 'Billed' };
 
   // ── Certificates ──
   const printCert = (cert: Certificate) => {
@@ -537,6 +553,46 @@ ${clinicName}` : ''}`;
         </View>
       ))}
 
+      {staffCan('reception') || staffCan('clinical') || docs.estimates.length || docs.consents.length ? (
+        <>
+          <View style={styles.rowBetween}>
+            <Text style={styles.sectionTitle}>{tr("Estimates & consent")}</Text>
+            {staffCan('reception') || staffCan('clinical') ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity style={styles.addBtnGhost} onPress={() => setConsentOpen(true)}><Text style={styles.addBtnGhostText}>{tr("Consent form")}</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.addBtn} onPress={() => navigation.navigate('Estimate', { patient: liteForNav() })}><Text style={styles.addBtnText}>{tr("+ Estimate")}</Text></TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+          {!docs.estimates.length && !docs.consents.length ? <Text style={styles.empty}>{tr("No estimates or signed forms yet.")}</Text> : null}
+          {docs.estimates.map((e) => (
+            <View key={e._id} style={styles.entryCard}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.entryTitle}>{e.number}{e.title ? ` · ${e.title}` : ''}</Text>
+                <Text style={styles.entryTitle}>{money(e.total)}</Text>
+              </View>
+              <Text style={styles.entryMeta}>{tr(estStatus[e.status] || e.status)}{e.approvedByOwnerName ? ` · ${e.approvedByOwnerName}` : ''} · {fmt(e.approvedAt || e.createdAt)}</Text>
+              <View style={{ flexDirection: 'row', gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
+                <Text style={styles.linkTeal} onPress={() => printEstimate(e)}>{tr("Print")}</Text>
+                {e.status === 'draft' && (staffCan('reception') || staffCan('clinical')) ? <>
+                  <Text style={styles.linkTeal} onPress={() => setApproveEst(e)}>{tr("Owner approval")}</Text>
+                  <Text style={styles.linkTeal} onPress={() => navigation.navigate('Estimate', { patient: liteForNav(), estimate: e })}>{tr("Edit")}</Text>
+                  <Text style={styles.linkMuted} onPress={() => declineEstimate(e)}>{tr("Declined")}</Text>
+                </> : null}
+                {(e.status === 'approved' || e.status === 'draft') && staffCan('sell') ? <Text style={styles.linkTeal} onPress={() => navigation.navigate('Invoice', { patient: liteForNav(), estimate: e })}>{tr("Bill this estimate")}</Text> : null}
+              </View>
+            </View>
+          ))}
+          {docs.consents.map((c) => (
+            <View key={c._id} style={styles.entryCard}>
+              <Text style={styles.entryTitle}>{c.title}</Text>
+              <Text style={styles.entryMeta}>{c.number} · {tr("Signed by {name}", { name: c.ownerName })} · {fmt(c.signedAt)}{c.procedure ? ` · ${c.procedure}` : ''}</Text>
+              <Text style={[styles.linkTeal, { marginTop: 6 }]} onPress={() => printConsent(c)}>{tr("Print")}</Text>
+            </View>
+          ))}
+        </>
+      ) : null}
+
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>{tr("Bills & Payments")}</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => billVisit()}><Text style={styles.addBtnText}>{tr("+ New bill")}</Text></TouchableOpacity>
@@ -605,6 +661,8 @@ ${clinicName}` : ''}`;
       })()}
     </ScrollView>
 
+    <ConsentModal visible={consentOpen} patient={patient} estimates={docs.estimates} onClose={() => setConsentOpen(false)} onDone={(c) => { printConsent(c); fetchPatient(); }} />
+    <ConsentModal visible={!!approveEst} mode="estimate" estimate={approveEst} patient={patient} onClose={() => setApproveEst(null)} onDone={() => fetchPatient()} />
     <HealthCertModal patientId={patientId} visible={certOpen} onClose={() => setCertOpen(false)} onIssued={(c) => { printCert(c); fetchPatient(); }} />
     <LabRequestModal patient={patient ? { _id: patient._id, name: patient.name } : null} visible={labReqOpen} onClose={() => setLabReqOpen(false)} onSent={fetchPatient} />
     <RecordPaymentModal sale={paying} onClose={() => setPaying(null)} onSaved={fetchPatient} />

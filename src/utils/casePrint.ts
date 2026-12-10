@@ -6,6 +6,7 @@
  * text for WhatsApp, which is how most Nigerian owners receive things.
  */
 import { esc } from './print';
+import { money } from './money';
 
 export interface Clinic { name?: string; vetName?: string; address?: string; phone?: string; email?: string; vcnNumber?: string; logoUrl?: string | null; signatureUrl?: string | null }
 export interface Rx {
@@ -272,5 +273,58 @@ export function healthCertificateHtml(p: CertPatient, vaccinations: CertVaccinat
   ${validTo ? `<p><b>Valid until:</b> ${esc(fmt(validTo))} (${esc(cert.validDays)} days from examination)</p>` : ''}
   ${certSign(clinic, cert)}
   <div class="foot">Issued by the clinic named above. For international travel, the destination country and the national veterinary authority may require their own official certificate or endorsement.</div>
+  </body></html>`;
+}
+
+// ── Estimates & consent forms ────────────────────────────────────────────────
+export interface EstimateDoc {
+  _id: string; number: string; title?: string; lines: { name: string; unitPrice: number; quantity: number }[];
+  discount?: number; total: number; variancePct?: number; validDays?: number; notes?: string; status: string;
+  approvedAt?: string; approvedByOwnerName?: string; signatureSvg?: string; witnessName?: string; createdAt: string; createdByName?: string;
+}
+export interface ConsentDoc {
+  _id: string; number: string; kind: string; title: string; procedure?: string; body: string; estimateText?: string;
+  ownerName: string; ownerPhone?: string; signatureSvg: string; signedAt: string; witnessName?: string;
+}
+const sigSvg = (d?: string) => (d && /^[MLQCZmlqcz0-9.,\s-]+$/.test(d)
+  ? `<svg viewBox="0 0 320 140" width="220" height="96" xmlns="http://www.w3.org/2000/svg"><path d="${d}" stroke="#111827" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : '');
+const amt = (n: number, _cur?: string) => money(Number(n || 0));
+
+export function estimateHtml(p: CertPatient, e: EstimateDoc, clinic?: Clinic | null): string {
+  const currency = '';
+  const sub = e.lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const upTo = e.variancePct ? e.total * (1 + e.variancePct / 100) : 0;
+  const validTo = new Date(new Date(e.createdAt).getTime() + (e.validDays || 14) * 86400000).toISOString();
+  return `<html><head><meta charset="utf-8"/><style>${certCss}</style></head><body>
+  ${certHeader(clinic)}
+  <div class="title">TREATMENT ESTIMATE</div>
+  <div class="num">${esc(e.number)} · ${esc(fmt(e.createdAt))}${e.title ? ` · ${esc(e.title)}` : ''}</div>
+  <table class="grid"><tr><td><b>Patient:</b> ${esc(p.name)} (${esc([p.species, p.breed].filter(Boolean).join(' / '))})</td><td><b>Owner:</b> ${esc(p.client?.name || '')}${p.client?.phone ? ` · ${esc(p.client.phone)}` : ''}</td></tr></table>
+  <h2>Items</h2><table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>
+  ${e.lines.map((l) => `<tr><td>${esc(l.name)}</td><td>${esc(l.quantity)}</td><td>${esc(amt(l.unitPrice, currency))}</td><td>${esc(amt(l.unitPrice * l.quantity, currency))}</td></tr>`).join('')}
+  <tr><td colspan="3" style="text-align:right">Subtotal</td><td>${esc(amt(sub, currency))}</td></tr>
+  ${e.discount ? `<tr><td colspan="3" style="text-align:right">Discount</td><td>-${esc(amt(e.discount, currency))}</td></tr>` : ''}
+  <tr><td colspan="3" style="text-align:right"><b>Estimated total</b></td><td><b>${esc(amt(e.total, currency))}</b></td></tr></table>
+  ${upTo ? `<p>The final bill may be up to <b>${esc(e.variancePct)}%</b> more (up to <b>${esc(amt(upTo, currency))}</b>) if the treatment needs to change. We will tell you before going above this.</p>` : ''}
+  <p class="muted">This estimate is valid until ${esc(fmt(validTo))}. It is not a bill.</p>
+  ${e.notes ? para('Notes', e.notes) : ''}
+  ${e.status === 'approved' || e.status === 'billed' ? `<div class="stmt">I have read this estimate and agree to the treatment and costs above.</div>
+  <div class="sign"><div>${sigSvg(e.signatureSvg)}<div class="line">${esc(e.approvedByOwnerName || '')} (owner) · ${esc(fmt(e.approvedAt))}</div></div>
+  <div><div class="line">Witness: ${esc(e.witnessName || '')}</div></div></div>` : `<div class="sign"><div class="line">Owner's signature</div><div class="line">Date</div></div>`}
+  </body></html>`;
+}
+
+export function consentHtml(p: CertPatient, c: ConsentDoc, clinic?: Clinic | null): string {
+  return `<html><head><meta charset="utf-8"/><style>${certCss}</style></head><body>
+  ${certHeader(clinic)}
+  <div class="title">${esc(c.title.toUpperCase())}</div>
+  <div class="num">Consent form ${esc(c.number)} · signed ${esc(fmt(c.signedAt))}</div>
+  ${certAnimal(p)}
+  ${c.procedure ? `<h2>Procedure</h2><div>${esc(c.procedure)}</div>` : ''}
+  ${c.estimateText ? `<p><b>Estimate:</b> ${esc(c.estimateText)}</p>` : ''}
+  <h2>Consent</h2><div>${esc(c.body).replace(/\n/g, '<br/>')}</div>
+  <div class="sign"><div>${sigSvg(c.signatureSvg)}<div class="line">${esc(c.ownerName)} (owner / agent)${c.ownerPhone ? ` · ${esc(c.ownerPhone)}` : ''}<br/>${esc(new Date(c.signedAt).toLocaleString('en-GB'))}</div></div>
+  <div><div class="line">Witness: ${esc(c.witnessName || '')}${clinic?.vcnNumber ? `<br/>VCN No: ${esc(clinic.vcnNumber)}` : ''}</div></div></div>
   </body></html>`;
 }

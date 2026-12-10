@@ -32,13 +32,14 @@ export default function InvoiceScreen({ route, navigation }: { route: any; navig
   const tr = useTr();
   const patient: PatientLite = route.params.patient;
   const visit: Visit | undefined = route.params.visit;
+  const estimate: any = route.params.estimate;
 
   const [loading, setLoading] = useState(true);
   const [fees, setFees] = useState<Fee[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<ServiceLine[]>([]);
   const [drugs, setDrugs] = useState<DrugLine[]>([]);
-  const [discount, setDiscount] = useState('');
+  const [discount, setDiscount] = useState(estimate?.discount ? String(estimate.discount) : '');
   const [method, setMethod] = useState<string>('cash');
   const [paid, setPaid] = useState('');
   const [paidTouched, setPaidTouched] = useState(false);
@@ -57,11 +58,14 @@ export default function InvoiceScreen({ route, navigation }: { route: any; navig
       // First load only: pre-fill a consultation and the prescribed drugs.
       setServices((cur) => {
         if (cur.length) return cur;
+        if (estimate) return estimate.lines.filter((l: any) => !l.productId).map((l: any) => ({ name: l.name, unitPrice: String(l.unitPrice), quantity: String(l.quantity || 1) }));
         const consult = feeList.find((x) => /consult/i.test(x.name) && !/emergency|re-?check/i.test(x.name));
         return consult ? [{ name: consult.name, unitPrice: String(consult.price || ''), quantity: '1' }] : [];
       });
       setDrugs((cur) => {
-        if (cur.length || !visit?.prescriptions?.length) return cur;
+        if (cur.length) return cur;
+        if (estimate) return estimate.lines.filter((l: any) => l.productId && prodList.some((p) => p._id === l.productId)).map((l: any) => ({ productId: l.productId, quantity: String(l.quantity || 1) }));
+        if (!visit?.prescriptions?.length) return cur;
         const out: DrugLine[] = [];
         for (const rx of visit.prescriptions) {
           const w = firstWord(rx.drug);
@@ -72,7 +76,7 @@ export default function InvoiceScreen({ route, navigation }: { route: any; navig
         return out;
       });
     } finally { setLoading(false); }
-  }, [visit]);
+  }, [visit, estimate]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -120,10 +124,17 @@ export default function InvoiceScreen({ route, navigation }: { route: any; navig
           paymentMethod: method,
           amountPaid: paidNow,
           ...(visit ? { treatmentId: visit._id } : { patientId: patient._id }),
-          note: `Patient: ${patient.name}${visit?.diagnosis ? ` — ${visit.diagnosis}` : ''}`.slice(0, 200),
+          note: `Patient: ${patient.name}${visit?.diagnosis ? ` — ${visit.diagnosis}` : ''}${estimate ? ` (${estimate.number})` : ''}`.slice(0, 200),
         }),
       });
-      if (res.ok && res.body?.success) navigation.replace('Receipt', { saleId: res.body.data._id });
+      if (res.ok && res.body?.success) {
+        if (estimate) {
+          await businessFetch(`/api/v1/practice/estimates/${estimate._id}/status`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'billed', saleId: res.body.data._id }),
+          }).catch(() => null);
+        }
+        navigation.replace('Receipt', { saleId: res.body.data._id });
+      }
       else showAlert(tr("Could not save"), res.body?.message || 'Please try again.');
     } catch {
       showAlert(tr("No connection"), tr("Please check your connection and try again."));
