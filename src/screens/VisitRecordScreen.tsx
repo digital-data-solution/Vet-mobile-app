@@ -8,6 +8,8 @@
  * prescription always matches what was entered.
  */
 import React, { useMemo, useState } from 'react';
+import { Switch } from 'react-native';
+import { useTr } from '../i18n/tr';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
@@ -19,9 +21,9 @@ import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
 import {
   ATTITUDE, BODY_SYSTEMS, COMMON_MEDICATIONS, DEFAULT_SYSTEMS, FORMULATIONS, FREQUENCIES, HYDRATION, LYMPH_NODES,
-  MEDICATION_ROUTES, MUCOUS_MEMBRANES, NORMAL_VITALS, PULSE_QUALITY, SPECIES_ALIASES, STRENGTH_UNITS,
+  MEDICATION_ROUTES, MUCOUS_MEMBRANES, NORMAL_VITALS, PULSE_QUALITY, SPECIES_ALIASES, STRENGTH_UNITS, COMPLAINT_TEMPLATES,
 } from '../constants/clinicalOptions';
-import { FOOD_ANIMALS, prescriptionWarnings, vitalFlag } from '../utils/clinicalSafety';
+import { FOOD_ANIMALS, doseCheck, prescriptionWarnings, vitalFlag } from '../utils/clinicalSafety';
 import type { PatientLite, Visit } from '../utils/casePrint';
 import { isNetworkFailure, newClientRef, queueVisit } from '../utils/visitQueue';
 
@@ -141,6 +143,21 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
   // One id per new visit: makes saving idempotent, online or offline.
   const [clientRef] = useState(() => (visit ? '' : newClientRef()));
 
+  const tr = useTr();
+  const [addToProblems, setAddToProblems] = useState(!visit);
+  const problems: { _id: string; title: string; status: string; since?: string }[] = ((patient as any).problems || []).filter((p: any) => p.status !== 'resolved');
+  const spCanon = SPECIES_ALIASES[patient.species || ''] || patient.species || '';
+  const POULTRY = ['Chicken', 'Turkey', 'Duck', 'Goose', 'Guinea Fowl', 'Quail', 'Pigeon'];
+  const group: 'small' | 'farm' | 'poultry' = POULTRY.includes(spCanon) ? 'poultry' : FOOD_ANIMALS.includes(spCanon) ? 'farm' : 'small';
+  const complaints = COMPLAINT_TEMPLATES.filter((c) => !c.for || c.for === group);
+  const pickComplaint = (label: string, questions: string[]) => {
+    const l = tr(label);
+    if (reason.toLowerCase().includes(l.toLowerCase())) return;
+    setReason((r) => (r.trim() ? `${r.trim()}, ${l.toLowerCase()}` : l));
+    const block = [`${l}:`, ...questions.map((q) => `- ${tr(q)}: `)].join(String.fromCharCode(10));
+    setHistory((h) => (h.trim() ? `${h.trim()}${String.fromCharCode(10, 10)}${block}` : block));
+  };
+
   const weightNum = n(weight) ?? patient.weightKg;
   const warnings = useMemo(() => prescriptionWarnings(rxs, patient.species, patient.breed, patient.allergies),
     [rxs, patient.species, patient.breed, patient.allergies]);
@@ -225,7 +242,16 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
       const res = visit
         ? await businessFetch(`/api/v1/practice/treatments/${visit._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
         : await businessFetch(`/api/v1/practice/patients/${patient._id}/treatments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, clientRef }) });
-      if (res.ok && res.body?.success) navigation.goBack();
+      if (res.ok && res.body?.success) {
+        // Diagnosis → problem list (skipped if the same problem is already open).
+        if (addToProblems && diagnosis.trim()) {
+          await businessFetch(`/api/v1/practice/patients/${patient._id}/problems`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: diagnosis.trim(), since: date }),
+          }).catch(() => null);
+        }
+        navigation.goBack();
+      }
       else if (!visit && isNetworkFailure(res)) {
         // No internet (farm / house call): keep it on the phone and upload later.
         await queueVisit({ clientRef, patientId: patient._id, patientName: patient.name, body });
@@ -252,7 +278,15 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{patient.name}</Text>
       <Text style={styles.sub}>{[patient.species, patient.breed].filter(Boolean).join(' · ')}{weightNum ? ` · ${weightNum} kg` : ''}</Text>
-      {patient.allergies ? <Text style={styles.alert}>⚠️ Allergies / alerts: {patient.allergies}</Text> : null}
+      {patient.allergies ? <Text style={styles.alert}>Allergies / alerts: {patient.allergies}</Text> : null}
+      {problems.length ? (
+        <View style={styles.problems}>
+          <Text style={styles.problemsTitle}>{tr('Problem list')}</Text>
+          {problems.map((p) => (
+            <Text key={p._id} style={styles.problemLine}>{p.title}{p.status === 'chronic' ? ` · ${tr('Chronic')}` : ''}{p.since ? ` · ${tr('since {date}', { date: new Date(p.since).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) })}` : ''}</Text>
+          ))}
+        </View>
+      ) : null}
 
       <Dropdown label="Visit type" value={visitType} onChange={chooseVisitType} options={VISIT_TYPES} />
       <View style={styles.row2}>
@@ -263,6 +297,21 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
       {/* ── S ── */}
       <Text style={styles.section}>S · Complaint & history</Text>
       <TextInput style={styles.input} placeholder="Presenting complaint (e.g. shaking head, smelly left ear)" value={reason} onChangeText={setReason} />
+      {!visit ? (
+        <>
+          <Text style={styles.hint}>{tr('Tap a complaint to add it and the questions to ask:')}</Text>
+          <View style={styles.chips}>
+            {complaints.map((c) => {
+              const on = reason.toLowerCase().includes(tr(c.label).toLowerCase());
+              return (
+                <TouchableOpacity key={c.label} style={[styles.chipSm, on && styles.chipOn]} onPress={() => pickComplaint(c.label, c.questions)}>
+                  <Text style={[styles.chipText, on && styles.chipTextOn]}>{tr(c.label)}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </>
+      ) : null}
       <TextInput style={[styles.input, styles.multi]} multiline placeholder="History: how long, diet, vaccination/deworming status, previous treatment, other pets…" value={history} onChangeText={setHistory} />
 
       {/* ── O: vitals ── */}
@@ -336,6 +385,12 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
           </TouchableOpacity>
         ))}
       </View>
+      {diagnosis.trim() ? (
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{tr('Add this diagnosis to the problem list')}</Text>
+          <Switch value={addToProblems} onValueChange={setAddToProblems} trackColor={{ true: TEAL }} />
+        </View>
+      ) : null}
 
       {/* ── P ── */}
       <Text style={styles.section}>P · Treatment & prescription</Text>
@@ -367,6 +422,15 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
             {c ? (
               <Text style={styles.calc}>= {c.mg} mg per dose{c.amount !== undefined ? ` → give ${c.amount} ${c.unit}` : ''}  (at {weightNum} kg)</Text>
             ) : rx.doseMgPerKg ? <Text style={styles.hint}>Enter today’s weight above to calculate the amount.</Text> : null}
+            {(() => {
+              const dc = doseCheck(rx.drug, patient.species, rx.doseMgPerKg);
+              if (!dc) return null;
+              return (
+                <Text style={[styles.hint, dc.flag && styles.doseWarn]}>
+                  {dc.flag ? `${dc.flag === 'high' ? tr('Above') : tr('Below')} ${tr('the usual dose')}. ` : ''}{tr('Usual dose for {species}: {range}', { species: tr(spCanon), range: dc.range })}{dc.note ? `. ${tr(dc.note)}` : ''}
+                </Text>
+              );
+            })()}
             <Dropdown label="Route" value={rx.route} onChange={(v) => setRx(i, { route: v })} options={MEDICATION_ROUTES} />
             <Dropdown label="How often" value={rx.frequency} onChange={(v) => setRx(i, { frequency: v })} options={FREQUENCIES} />
             <View style={styles.row2}>
@@ -438,6 +502,12 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  problems: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 8, padding: 10, marginTop: 8 },
+  problemsTitle: { fontSize: 12, fontWeight: '700', color: '#92400E', marginBottom: 2 },
+  problemLine: { fontSize: 13, color: '#78350F', marginTop: 2 },
+  doseWarn: { color: '#B91C1C', fontWeight: '600' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  switchLabel: { fontSize: 13, color: '#374151', flex: 1 },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   title: { fontSize: 20, fontWeight: '800', color: '#111827' },
   sub: { fontSize: 13, color: '#6B7280', marginBottom: 10 },

@@ -334,3 +334,36 @@ export const LAB_TESTS: [string, string][] = [
   ['X-ray', 'Imaging'],
   ['Ultrasound', 'Imaging'],
 ];
+
+// Presenting-complaint templates: tapping one fills the complaint and adds the
+// questions a vet asks for it to the history box. `for` limits it to small
+// animals, food animals or poultry; no `for` means every species.
+export const COMPLAINT_TEMPLATES: { label: string; for?: 'small' | 'farm' | 'poultry'; questions: string[] }[] = [
+  { label: 'Vomiting', questions: ['Since when, how many times a day', 'Food, bile, blood or foreign material', 'Eating and drinking', 'Diarrhoea too', 'Access to rubbish, bones, toys, plants or poisons', 'Diet change'] },
+  { label: 'Diarrhoea', questions: ['Since when, how many times a day', 'Watery, mucus or blood', 'Vomiting too', 'Eating and drinking', 'Diet change or scavenging', 'Deworming date', 'Other animals affected'] },
+  { label: 'Not eating', questions: ['Since when', 'Drinking', 'Vomiting or diarrhoea', 'Weight loss', 'Recent diet change or stress', 'Other signs'] },
+  { label: 'Coughing', questions: ['Since when; dry or productive', 'Worse at night or with exercise', 'Breathing difficulty', 'Contact with other animals / kennel', 'Vaccination status'] },
+  { label: 'Difficulty breathing', questions: ['Since when; sudden or gradual', 'Cough or nasal discharge', 'Trauma', 'Exercise intolerance', 'Gum colour noticed'] },
+  { label: 'Itching / scratching', questions: ['Since when; where on the body', 'Ticks or fleas seen', 'Last ectoparasite treatment', 'Diet', 'Other animals or people itching', 'Previous treatment and response'] },
+  { label: 'Skin lesions / hair loss', questions: ['Since when; where', 'Itchy or not', 'Spreading', 'Other animals or people affected', 'Previous treatment and response'] },
+  { label: 'Ear problem', questions: ['Which ear; since when', 'Head shaking, scratching or smell', 'Discharge colour', 'Swimming or bathing', 'Previous ear problems and treatment'] },
+  { label: 'Eye problem', questions: ['Which eye; since when', 'Discharge, redness, cloudiness or squinting', 'Trauma', 'Rubbing the eye', 'Previous treatment'] },
+  { label: 'Lameness / limping', questions: ['Which leg; since when', 'Sudden or gradual', 'Trauma or fall', 'Weight-bearing or not', 'Worse after rest or exercise', 'Swelling noticed'] },
+  { label: 'Wound / injury', questions: ['How and when it happened', 'Bite, cut, burn or road accident', 'Bleeding', 'Other injuries', 'First aid given'] },
+  { label: 'Swelling / lump', questions: ['Where; since when', 'Growing quickly or slowly', 'Painful or not', 'Discharge', 'Appetite and weight'] },
+  { label: 'Seizure / fits', questions: ['When; how long it lasted', 'How many in 24 hours', 'Possible poison (rat poison, organophosphate)', 'Behaviour before and after', 'Previous seizures; medicines'] },
+  { label: 'Weakness / collapse', questions: ['Since when; sudden or gradual', 'Gum colour', 'Ticks seen recently', 'Vomiting, diarrhoea or bleeding', 'Possible poison'] },
+  { label: 'Urinary problem', questions: ['Straining, blood or frequency', 'Passing urine at all (emergency if not)', 'Drinking more', 'Diet', 'Male or female; neutered'] },
+  { label: 'Weight loss', questions: ['Since when; how much', 'Appetite', 'Drinking and urinating more', 'Vomiting or diarrhoea', 'Deworming date'] },
+  { label: 'Tick infestation', questions: ['Where on the body; how many', 'Last tick treatment and product', 'Fever, weakness or pale gums', 'Other animals affected'] },
+  { label: 'Bleeding', questions: ['From where; since when', 'Trauma', 'Rat poison access', 'Ticks recently', 'Bruising elsewhere'] },
+  { label: 'Vaccination / check-up', questions: ['Previous vaccines and dates', 'Last deworming', 'Diet', 'Any concerns from the owner'] },
+  { label: 'Difficult birth', questions: ['When labour started', 'Straining time without a birth', 'Number born so far', 'Discharge colour', 'Previous births', 'Mating date'] },
+  { label: 'Bloat', for: 'farm', questions: ['Since when', 'Left side swollen', 'Recent feed change (legumes, grain)', 'Breathing difficulty', 'How many animals affected'] },
+  { label: 'Abortion', for: 'farm', questions: ['Stage of pregnancy', 'How many animals affected', 'Retained placenta', 'Vaccination (Brucella etc.)', 'New animals brought in'] },
+  { label: 'Drop in milk', for: 'farm', questions: ['Since when; which quarters', 'Milk appearance (clots, blood, watery)', 'Udder swelling or heat', 'Appetite and fever', 'Milking hygiene'] },
+  { label: 'Sudden deaths', for: 'poultry', questions: ['How many died; over how many days', 'Age of the flock', 'Vaccination history (Newcastle, Gumboro, Fowl pox)', 'Signs before death', 'Feed and water source', 'New birds brought in'] },
+  { label: 'Drop in egg production', for: 'poultry', questions: ['From what % to what %', 'Since when', 'Shell quality (thin, soft, misshapen)', 'Feed change', 'Respiratory signs', 'Vaccination history'] },
+  { label: 'Respiratory signs (flock)', for: 'poultry', questions: ['Sneezing, rales, nasal discharge or swollen face', 'Since when; how many birds', 'Deaths', 'Ventilation and litter', 'Vaccination history'] },
+  { label: 'Bloody droppings', for: 'poultry', questions: ['Since when; how many birds', 'Age of the birds', 'Litter condition (wet?)', 'Anticoccidial in feed or water', 'Deaths'] },
+];

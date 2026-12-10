@@ -133,6 +133,7 @@ export function caseSummaryHtml(p: PatientLite, v: Visit, clinic?: Clinic | null
   return `<html><head><meta charset="utf-8"/><style>${css}</style></head><body>
   ${header(clinic, 'Case Summary', v)}
   ${patientBlock(p, v)}
+  ${((p as any).problems || []).filter((x: any) => x.status !== 'resolved').length ? `<h2>Problem list</h2><div>${((p as any).problems || []).filter((x: any) => x.status !== 'resolved').map((x: any) => esc(x.title + (x.status === 'chronic' ? ' (chronic)' : ''))).join(' · ')}</div>` : ''}
   ${para('Presenting complaint', [v.visitType, v.reason].filter(Boolean).join(' — '))}
   ${para('History', v.history)}
   ${vit.length ? `<h2>Vital signs</h2><div>${vit.map(esc).join(' · ')}</div>` : ''}
@@ -188,4 +189,88 @@ export function whatsAppLink(phone: string | undefined, text: string): string {
   if (digits.startsWith('0') && digits.length === 11) digits = '234' + digits.slice(1);
   const base = digits ? `https://wa.me/${digits}` : 'https://wa.me/';
   return `${base}?text=${encodeURIComponent(text)}`;
+}
+
+// ── Certificates ─────────────────────────────────────────────────────────────
+export interface CertVaccination { vaccineName: string; kind?: string; dateGiven?: string; nextDueDate?: string; batchNo?: string; doseGiven?: string }
+export interface Certificate {
+  kind: 'vaccination' | 'health'; number: string; issuedAt: string; issuedByName?: string; purpose?: string;
+  destination?: string; travelDate?: string; transport?: string; validDays?: number; findings?: string; notes?: string;
+}
+export interface CertPatient extends PatientLite { color?: string; microchipId?: string; client?: { name?: string; phone?: string; address?: string } }
+
+const certCss = css + `
+  .title{text-align:center;font-size:20px;font-weight:800;letter-spacing:.5px;margin:10px 0 2px}
+  .num{text-align:center;color:#6B7280;font-size:12px;margin-bottom:12px}
+  .stmt{border:1px solid #99F6E4;background:#F0FDFA;padding:10px 12px;border-radius:6px;margin:12px 0}
+  .foot{margin-top:18px;font-size:11px;color:#6B7280}
+`;
+function certHeader(c: Clinic | null | undefined) {
+  return `<div class="head">
+    ${c?.logoUrl ? `<img src="${esc(c.logoUrl)}" style="max-width:80px;max-height:80px;object-fit:contain;display:block;margin:0 auto 4px"/>` : ''}
+    <div class="clinic">${esc(c?.name || 'Veterinary Clinic')}</div>
+    <div class="muted">${[c?.address, c?.phone, c?.email].filter(Boolean).map(esc).join(' · ')}</div>
+  </div>`;
+}
+function certAnimal(p: CertPatient) {
+  return `<h2>Animal</h2><table class="grid">
+    <tr><td><b>Name:</b> ${esc(p.name)}${p.isGroup && p.groupCount ? ` (${esc(p.groupCount)} animals)` : ''}</td><td><b>Species / breed:</b> ${esc([p.species, p.breed].filter(Boolean).join(' / '))}</td></tr>
+    <tr><td><b>Sex:</b> ${esc(sexText(p) || '—')}</td><td><b>Date of birth / age:</b> ${esc([fmt(p.dob), ageText(p.dob) ? `(${ageText(p.dob)})` : ''].filter(Boolean).join(' ') || '—')}</td></tr>
+    <tr><td><b>Colour / markings:</b> ${esc(p.color || '—')}</td><td><b>Microchip:</b> ${esc(p.microchipId || '—')}</td></tr>
+    ${p.weightKg ? `<tr><td><b>Weight:</b> ${esc(p.weightKg)} kg</td><td></td></tr>` : ''}
+  </table>
+  <h2>Owner</h2><table class="grid">
+    <tr><td><b>Name:</b> ${esc(p.client?.name || '—')}</td><td><b>Phone:</b> ${esc(p.client?.phone || '—')}</td></tr>
+    ${p.client?.address ? `<tr><td colspan="2"><b>Address:</b> ${esc(p.client.address)}</td></tr>` : ''}
+  </table>`;
+}
+function certSign(c: Clinic | null | undefined, cert: Certificate) {
+  const sig = c?.signatureUrl ? `<img src="${esc(c.signatureUrl)}" style="max-height:56px;max-width:220px;object-fit:contain;display:block;margin:0 0 2px auto"/>` : '';
+  return `<div class="sign"><div class="line">${esc(c?.vetName || cert.issuedByName || 'Veterinarian')}${c?.vcnNumber ? `<br/>VCN No: ${esc(c.vcnNumber)}` : ''}<br/>Date: ${esc(fmt(cert.issuedAt))}</div>
+    <div>${sig}<div class="line">Signature / clinic stamp</div></div></div>`;
+}
+const vxTable = (list: CertVaccination[]) => `<table><tr><th>Date given</th><th>Vaccine / product</th><th>Batch no.</th><th>Valid until / next due</th></tr>
+  ${list.map((v) => `<tr><td>${esc(fmt(v.dateGiven))}</td><td><b>${esc(v.vaccineName)}</b>${v.doseGiven ? `<br/><span class="muted">${esc(v.doseGiven)}</span>` : ''}</td><td>${esc(v.batchNo || '—')}</td><td>${esc(fmt(v.nextDueDate) || '—')}</td></tr>`).join('')}
+</table>`;
+
+export function vaccinationCertificateHtml(p: CertPatient, vaccinations: CertVaccination[], cert: Certificate, clinic?: Clinic | null): string {
+  const vx = vaccinations.filter((v) => !v.kind || v.kind === 'vaccination');
+  const other = vaccinations.filter((v) => v.kind === 'deworming' || v.kind === 'ectoparasite');
+  return `<html><head><meta charset="utf-8"/><style>${certCss}</style></head><body>
+  ${certHeader(clinic)}
+  <div class="title">VACCINATION CERTIFICATE</div>
+  <div class="num">Certificate no. ${esc(cert.number)}</div>
+  ${certAnimal(p)}
+  <h2>Vaccinations</h2>${vx.length ? vxTable(vx) : '<div class="muted">No vaccinations recorded.</div>'}
+  ${other.length ? `<h2>Deworming and parasite control</h2><table><tr><th>Date</th><th>Product</th><th>Next due</th></tr>${other.map((v) =>
+    `<tr><td>${esc(fmt(v.dateGiven))}</td><td>${esc(v.vaccineName)}</td><td>${esc(fmt(v.nextDueDate) || '—')}</td></tr>`).join('')}</table>` : ''}
+  <div class="stmt">I certify that the vaccinations listed above were given to the animal described, as recorded in this clinic's records.</div>
+  ${certSign(clinic, cert)}
+  </body></html>`;
+}
+
+export function healthCertificateHtml(p: CertPatient, vaccinations: CertVaccination[], cert: Certificate, clinic?: Clinic | null): string {
+  const vx = vaccinations.filter((v) => !v.kind || v.kind === 'vaccination');
+  const rabies = vx.filter((v) => /rabies/i.test(v.vaccineName));
+  const parasite = vaccinations.filter((v) => v.kind === 'deworming' || v.kind === 'ectoparasite').slice(0, 4);
+  const validTo = cert.validDays ? new Date(new Date(cert.issuedAt).getTime() + cert.validDays * 86400000).toISOString() : '';
+  const findings = (cert.findings || 'clinically healthy, free from clinical signs of infectious or contagious disease and external parasites, and fit for the intended journey').replace(/^(examined and )?found /i, '');
+  return `<html><head><meta charset="utf-8"/><style>${certCss}</style></head><body>
+  ${certHeader(clinic)}
+  <div class="title">VETERINARY HEALTH CERTIFICATE</div>
+  <div class="num">Certificate no. ${esc(cert.number)}${cert.purpose ? ` · Purpose: ${esc(cert.purpose)}` : ''}</div>
+  ${certAnimal(p)}
+  ${cert.destination || cert.travelDate || cert.transport ? `<h2>Journey</h2><table class="grid">
+    <tr><td><b>Destination:</b> ${esc(cert.destination || '—')}</td><td><b>Date of travel:</b> ${esc(fmt(cert.travelDate) || '—')}</td></tr>
+    ${cert.transport ? `<tr><td colspan="2"><b>Means of transport:</b> ${esc(cert.transport)}</td></tr>` : ''}</table>` : ''}
+  <h2>Rabies vaccination</h2>${rabies.length ? vxTable(rabies.slice(0, 2)) : '<div class="muted">No rabies vaccination on record.</div>'}
+  ${vx.length > rabies.length ? `<h2>Other vaccinations</h2>${vxTable(vx.filter((v) => !rabies.includes(v)).slice(0, 6))}` : ''}
+  ${parasite.length ? `<h2>Parasite treatment</h2><table><tr><th>Date</th><th>Product</th></tr>${parasite.map((v) =>
+    `<tr><td>${esc(fmt(v.dateGiven))}</td><td>${esc(v.vaccineName)}</td></tr>`).join('')}</table>` : ''}
+  <div class="stmt">I certify that on ${esc(fmt(cert.issuedAt))} I examined the animal described above and found it ${esc(findings)}.</div>
+  ${cert.notes ? para('Remarks', cert.notes) : ''}
+  ${validTo ? `<p><b>Valid until:</b> ${esc(fmt(validTo))} (${esc(cert.validDays)} days from examination)</p>` : ''}
+  ${certSign(clinic, cert)}
+  <div class="foot">Issued by the clinic named above. For international travel, the destination country and the national veterinary authority may require their own official certificate or endorsement.</div>
+  </body></html>`;
 }

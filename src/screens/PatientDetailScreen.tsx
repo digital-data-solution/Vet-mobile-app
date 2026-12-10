@@ -34,7 +34,9 @@ import {
 } from '../constants/clinicalOptions';
 import {
   ageText, caseSummaryHtml, prescriptionHtml, visitWhatsAppText, whatsAppLink, vitalsList, rxLine, type Clinic, type Visit,
+  vaccinationCertificateHtml, healthCertificateHtml, type Certificate,
 } from '../utils/casePrint';
+import HealthCertModal from '../components/HealthCertModal';
 import { printHtml, sharePdf } from '../utils/print';
 
 type Treatment = Visit;
@@ -42,6 +44,7 @@ interface Vaccination {
   _id: string; kind?: 'vaccination' | 'deworming' | 'ectoparasite'; vaccineName: string; dateGiven?: string;
   nextDueDate?: string; doseGiven?: string; batchNo?: string; notes?: string;
 }
+interface Problem { _id: string; title: string; status: 'active' | 'chronic' | 'resolved'; since?: string; resolvedAt?: string; notes?: string; addedByName?: string }
 interface LabResult {
   _id: string; testName: string; sampleType?: string; results?: string; referenceRange?: string;
   status?: string; performedAt?: string; technicianName?: string; attachmentUrl?: string; notes?: string;
@@ -50,7 +53,8 @@ interface Patient {
   _id: string; name: string; species?: string; breed?: string; sex?: string; neutered?: boolean;
   dob?: string; weightKg?: number; color?: string; microchipId?: string; notes?: string;
   allergies?: string; isGroup?: boolean; groupCount?: number; diet?: string;
-  client?: { _id?: string; name?: string; phone?: string; email?: string };
+  client?: { _id?: string; name?: string; phone?: string; email?: string; address?: string };
+  problems?: Problem[]; certificates?: Certificate[];
   treatments: Treatment[]; vaccinations: Vaccination[]; labResults?: LabResult[]; clinic?: Clinic | null;
 }
 
@@ -101,6 +105,10 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
   const [lxUploading, setLxUploading] = useState(false); const [savingLx, setSavingLx] = useState(false);
 
   const [labReqOpen, setLabReqOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
+  const [probText, setProbText] = useState<string | null>(null);
+  const [probChronic, setProbChronic] = useState(false);
+  const [showResolved, setShowResolved] = useState(false);
   const [clin, setClin] = useState<{ hospitalizations: any[]; surgeries: any[]; grooming: any[]; procedures: any[] } | null>(null);
 
   const fetchPatient = useCallback(async () => {
@@ -189,6 +197,48 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
     if (!patient) return;
     const { treatments, vaccinations, labResults, clinic, ...lite } = patient;
     navigation.navigate('Invoice', { patient: lite, visit });
+  };
+
+  // ── Problem list ──
+  const saveProblem = async () => {
+    const title = (probText || '').trim();
+    if (!title) return;
+    const res = await businessFetch(`/api/v1/practice/patients/${patientId}/problems`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, status: probChronic ? 'chronic' : 'active' }),
+    });
+    if (res.ok) { setProbText(null); setProbChronic(false); setPatient((p) => (p ? { ...p, problems: res.body.data } : p)); }
+    else showAlert(tr("Error"), res.body?.message || tr('Please try again.'));
+  };
+  const setProblemStatus = async (id: string, status: Problem['status']) => {
+    const res = await businessFetch(`/api/v1/practice/patients/${patientId}/problems/${id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }),
+    });
+    if (res.ok) setPatient((p) => (p ? { ...p, problems: res.body.data } : p));
+  };
+  const removeProblem = (id: string) => {
+    showAlert(tr("Remove problem?"), tr("Only remove a problem entered by mistake. To close it, mark it resolved."), [
+      { text: tr("Cancel"), style: 'cancel' },
+      { text: tr("Remove"), style: 'destructive', onPress: async () => {
+        const res = await businessFetch(`/api/v1/practice/patients/${patientId}/problems/${id}`, { method: 'DELETE' });
+        if (res.ok) setPatient((p) => (p ? { ...p, problems: res.body.data } : p));
+      } },
+    ]);
+  };
+
+  // ── Certificates ──
+  const printCert = (cert: Certificate) => {
+    if (!patient) return;
+    const html = cert.kind === 'health'
+      ? healthCertificateHtml(patient, patient.vaccinations, cert, patient.clinic)
+      : vaccinationCertificateHtml(patient, patient.vaccinations, cert, patient.clinic);
+    printHtml(html, `${cert.kind === 'health' ? 'Health certificate' : 'Vaccination certificate'} ${cert.number} · ${patient.name}`);
+  };
+  const issueVaccinationCert = async () => {
+    const res = await businessFetch(`/api/v1/practice/patients/${patientId}/certificates`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'vaccination' }),
+    });
+    if (res.ok && res.body?.data) { printCert(res.body.data); fetchPatient(); }
+    else showAlert(tr("Error"), res.body?.message || tr('Please try again.'));
   };
 
   const docName = (kind: string, v: Treatment) => `${kind}-${patient?.name || 'patient'}-${(v.date || '').slice(0, 10)}.pdf`.replace(/\s+/g, '-');
@@ -347,12 +397,85 @@ ${clinicName}` : ''}`;
         {staffCan('reception') ? <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>{tr("Delete Patient")}</Text></TouchableOpacity> : null}
       </View>
 
+      {(() => {
+        const all = patient.problems || [];
+        const open = all.filter((x) => x.status !== 'resolved');
+        const closed = all.filter((x) => x.status === 'resolved');
+        const clin = staffCan('clinical');
+        if (!all.length && !clin) return null;
+        return (
+          <View style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sectionTitle}>{tr("Problem list")}</Text>
+              {clin && probText === null ? <TouchableOpacity style={styles.addBtn} onPress={() => setProbText('')}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
+            </View>
+            {probText !== null ? (
+              <View style={{ marginTop: 8 }}>
+                <TextInput style={styles.input} value={probText} onChangeText={setProbText} placeholder={tr("e.g. Chronic otitis externa, hip dysplasia")} autoFocus />
+                <View style={[styles.rowBetween, { marginTop: 6 }]}>
+                  <TouchableOpacity onPress={() => setProbChronic(!probChronic)}><Text style={[styles.probChip, probChronic && styles.probChipOn]}>{tr("Chronic")}</Text></TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <Text style={styles.linkMuted} onPress={() => setProbText(null)}>{tr("Cancel")}</Text>
+                    <Text style={styles.linkTeal} onPress={saveProblem}>{tr("Save")}</Text>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+            {!open.length && probText === null ? <Text style={styles.empty}>{tr("No open problems.")}</Text> : null}
+            {open.map((x) => (
+              <View key={x._id} style={styles.probRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.probTitle}>{x.title}{x.status === 'chronic' ? <Text style={styles.probTag}>  {tr("Chronic")}</Text> : null}</Text>
+                  <Text style={styles.entryMeta}>{tr("since {date}", { date: fmt(x.since) })}{x.addedByName ? ` · ${x.addedByName}` : ''}</Text>
+                </View>
+                {clin ? (
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <Text style={styles.linkTeal} onPress={() => setProblemStatus(x._id, 'resolved')}>{tr("Resolved")}</Text>
+                    <Text style={styles.linkMuted} onPress={() => removeProblem(x._id)}>{tr("Remove")}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+            {closed.length ? (
+              <>
+                <Text style={[styles.linkMuted, { marginTop: 8 }]} onPress={() => setShowResolved(!showResolved)}>{showResolved ? tr("Hide resolved") : tr("Resolved ({n})", { n: closed.length })}</Text>
+                {showResolved ? closed.map((x) => (
+                  <View key={x._id} style={styles.probRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.probTitle, { color: '#71717A', textDecorationLine: 'line-through' }]}>{x.title}</Text>
+                      <Text style={styles.entryMeta}>{fmt(x.since)} – {fmt(x.resolvedAt)}</Text>
+                    </View>
+                    {clin ? <Text style={styles.linkTeal} onPress={() => setProblemStatus(x._id, 'active')}>{tr("Reopen")}</Text> : null}
+                  </View>
+                )) : null}
+              </>
+            ) : null}
+          </View>
+        );
+      })()}
+
       <WeightChart points={patient.treatments.filter((t) => t.weightKg).map((t) => ({ date: t.date, weightKg: t.weightKg as number }))} />
 
       <View style={styles.rowBetween}>
         <Text style={styles.sectionTitle}>{tr("Vaccines · Deworming · Flea/Tick")}</Text>
         {staffCan('clinical') ? <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>{tr("+ Add")}</Text></TouchableOpacity> : null}
       </View>
+      {staffCan('clinical') ? (
+        <View style={styles.certRow}>
+          <TouchableOpacity style={styles.certBtn} onPress={issueVaccinationCert}><Text style={styles.certBtnText}>{tr("Vaccination certificate")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.certBtn} onPress={() => setCertOpen(true)}><Text style={styles.certBtnText}>{tr("Health / travel certificate")}</Text></TouchableOpacity>
+        </View>
+      ) : null}
+      {(patient.certificates || []).length ? (
+        <View style={{ marginBottom: 6 }}>
+          {[...(patient.certificates || [])].reverse().slice(0, 5).map((c) => (
+            <Text key={c.number} style={styles.entryMeta}>
+              {c.kind === 'health' ? tr("Health certificate") : tr("Vaccination certificate")} {c.number} · {fmt(c.issuedAt)}{c.destination ? ` · ${c.destination}` : ''}{'  '}
+              <Text style={styles.linkTeal} onPress={() => printCert(c)}>{tr("Reprint")}</Text>
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {patient.vaccinations.length === 0 ? (
         <Text style={styles.empty}>{tr("No vaccination records yet.")}</Text>
       ) : patient.vaccinations.map((v) => (
@@ -482,6 +605,7 @@ ${clinicName}` : ''}`;
       })()}
     </ScrollView>
 
+    <HealthCertModal patientId={patientId} visible={certOpen} onClose={() => setCertOpen(false)} onIssued={(c) => { printCert(c); fetchPatient(); }} />
     <LabRequestModal patient={patient ? { _id: patient._id, name: patient.name } : null} visible={labReqOpen} onClose={() => setLabReqOpen(false)} onSent={fetchPatient} />
     <RecordPaymentModal sale={paying} onClose={() => setPaying(null)} onSaved={fetchPatient} />
 
@@ -610,6 +734,16 @@ const styles = StyleSheet.create({
   deleteLink: { color: '#B91C1C', fontWeight: '700', fontSize: 13, marginTop: 6 },
 
   sectionTitle: { fontSize: 15, fontWeight: '800', color: '#111827', marginTop: 6 },
+  probRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F4F4F5' },
+  probTitle: { fontSize: 14, fontWeight: '600', color: '#18181B' },
+  probTag: { fontSize: 11, fontWeight: '600', color: '#B45309' },
+  probChip: { fontSize: 12, color: '#52525B', borderWidth: 1, borderColor: '#E4E4E7', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  probChipOn: { color: '#fff', backgroundColor: '#B45309', borderColor: '#B45309' },
+  linkTeal: { color: '#0F766E', fontWeight: '600', fontSize: 13 },
+  linkMuted: { color: '#71717A', fontSize: 13 },
+  certRow: { flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
+  certBtn: { borderWidth: 1, borderColor: '#0F766E', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  certBtnText: { color: '#0F766E', fontWeight: '600', fontSize: 12 },
   addBtnGhost: { borderWidth: 1, borderColor: '#0F766E', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   addBtnGhostText: { color: '#0F766E', fontWeight: '600', fontSize: 12 },
   addBtn: { backgroundColor: TEAL, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
