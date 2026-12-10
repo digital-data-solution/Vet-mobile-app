@@ -150,9 +150,9 @@ export default function StatementScreen({ route, navigation }: { route: any; nav
       )}
       {data ? (
         <View style={styles.actions}>
-          <TouchableOpacity style={styles.primary} onPress={() => printHtml(buildHtml(), buildText())}><Text style={styles.primaryText}>🖨️ Print / PDF</Text></TouchableOpacity>
-          <TouchableOpacity style={styles.ghost} onPress={() => sharePdf(buildHtml(), `Statement-${data.month}.pdf`, buildText())}><Text style={styles.ghostText}>📤 Share</Text></TouchableOpacity>
-          <TouchableOpacity style={[styles.ghost, { borderColor: '#25D366' }]} onPress={sendWhatsApp}><Text style={[styles.ghostText, { color: '#128C7E' }]}>💬 WhatsApp</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.primary} onPress={() => printHtml(buildHtml(), buildText())}><Text style={styles.primaryText}>Print / PDF</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.ghost} onPress={() => sharePdf(buildHtml(), `Statement-${data.month}.pdf`, buildText())}><Text style={styles.ghostText}>Share</Text></TouchableOpacity>
+          <TouchableOpacity style={[styles.ghost, { borderColor: '#25D366' }]} onPress={sendWhatsApp}><Text style={[styles.ghostText, { color: '#128C7E' }]}>WhatsApp</Text></TouchableOpacity>
         </View>
       ) : null}
     </View>

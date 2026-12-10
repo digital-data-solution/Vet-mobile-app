@@ -59,7 +59,7 @@ export default function StoreReportScreen() {
           <Text style={styles.hint}>{tr("“Missing” = counts corrected downwards in a stock check. Each line below shows where every unit went; tap Audit Log for who did it.")}</Text>
           {data.items.length ? data.items.map((r) => (
             <View key={r._id} style={styles.row}>
-              <Text style={styles.name}>{r.isControlled ? '🔒 ' : ''}{r.name} <Text style={styles.onHand}>· {n(r.onHand)} {r.unit || ''} {tr('in store now')}</Text></Text>
+              <Text style={styles.name}>{r.isControlled ? '' : ''}{r.name} <Text style={styles.onHand}>· {n(r.onHand)} {r.unit || ''} {tr('in store now')}</Text></Text>
               <View style={styles.cells}>
                 <Cell l={tr("Came in")} v={r.cameIn} c="#059669" />
                 <Cell l={tr("Sold")} v={r.sold} />

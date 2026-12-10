@@ -158,7 +158,7 @@ export default function InvoiceScreen({ route, navigation }: { route: any; navig
         const p = byId.get(d.productId);
         return (
           <View key={i} style={styles.drugCard}>
-            <Text style={styles.drugName}>{p?.name || 'Product'}{p?.isControlled ? '  🔒 controlled' : ''}</Text>
+            <Text style={styles.drugName}>{p?.name || 'Product'}{p?.isControlled ? ' · Controlled' : ''}</Text>
             {d.note ? <Text style={styles.hint}>Prescribed: {d.note}</Text> : null}
             <View style={styles.lineRow}>
               <Text style={styles.qtyLbl}>Qty</Text>

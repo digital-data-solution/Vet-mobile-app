@@ -130,7 +130,7 @@ export default function RecordSaleScreen({ navigation }: Props) {
       <Text style={styles.repHint}>{tr('Selling as')} {rep ? rep.name : tr('Owner')}</Text>
       <View style={styles.searchRow}>
         <TextInput style={[styles.search, { flex: 1, marginBottom: 0 }]} value={q} onChangeText={setQ} placeholder={tr("Search products…")} placeholderTextColor="#9CA3AF" />
-        <TouchableOpacity style={styles.scanBtn} onPress={() => setScanOpen(true)}><Text style={styles.scanBtnText}>📷</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.scanBtn} onPress={() => setScanOpen(true)}><Text style={styles.scanBtnText}></Text></TouchableOpacity>
       </View>
 
       <FlatList

@@ -195,17 +195,17 @@ export default function ClientDetailScreen({ route, navigation }: Props) {
               <Text style={styles.clientName}>{client.name}</Text>
               <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
             </View>
-            {client.phone ? <Text style={styles.infoLine}>📞 {client.phone}</Text> : null}
-            {client.email ? <Text style={styles.infoLine}>✉️ {client.email}</Text> : null}
-            {client.address ? <Text style={styles.infoLine}>📍 {client.address}</Text> : null}
+            {client.phone ? <Text style={styles.infoLine}>{client.phone}</Text> : null}
+            {client.email ? <Text style={styles.infoLine}>{client.email}</Text> : null}
+            {client.address ? <Text style={styles.infoLine}>{client.address}</Text> : null}
             {client.notes ? <Text style={styles.notes}>{client.notes}</Text> : null}
             <View style={styles.reminderBadge}>
               <Text style={styles.reminderBadgeText}>
-                {client.emailRemindersEnabled ? '🔔 Reminder emails ON for this client' : '🔕 Reminder emails OFF for this client'}
+                {client.emailRemindersEnabled ? 'Reminder emails ON for this client' : 'Reminder emails OFF for this client'}
               </Text>
             </View>
             <TouchableOpacity style={styles.statementBtn} onPress={() => navigation.navigate('Statement', { clientId })}>
-              <Text style={styles.statementText}>📄 Monthly statement</Text>
+              <Text style={styles.statementText}>Monthly statement</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Client</Text></TouchableOpacity>
           </View>

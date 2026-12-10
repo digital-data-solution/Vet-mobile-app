@@ -35,11 +35,11 @@ export default function ControlledRegisterScreen() {
       {!data.length ? (
         <Text style={styles.empty}>No controlled drugs yet. In Inventory, open a product (e.g. ketamine, diazepam, tramadol) and tick “Controlled drug”. Every receipt, dispense and adjustment is then logged here with who did it and for which patient.</Text>
       ) : (
-        <TouchableOpacity style={styles.export} onPress={exportCsv}><Text style={styles.exportText}>⬇️ Export register (CSV)</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.export} onPress={exportCsv}><Text style={styles.exportText}>Export register (CSV)</Text></TouchableOpacity>
       )}
       {data.map((b) => (
         <View key={b.product._id} style={styles.card}>
-          <Text style={styles.title}>🔒 {b.product.name}</Text>
+          <Text style={styles.title}>{b.product.name}</Text>
           <Text style={styles.meta}>In stock: {b.product.quantity} {b.product.unit || ''}{b.product.nafdacNo ? ` · ${drugRegLabel()} ${b.product.nafdacNo}` : ''}</Text>
           {b.entries.length === 0 ? <Text style={styles.meta}>No movements yet.</Text> : b.entries.slice().reverse().map((e, i) => (
             <View key={i} style={styles.entry}>

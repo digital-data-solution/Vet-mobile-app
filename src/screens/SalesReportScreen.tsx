@@ -58,7 +58,7 @@ export default function SalesReportScreen() {
           {summary.byStaff.length === 0 && <Text style={styles.empty}>No sales yet.</Text>}
           {summary.byStaff.map((s) => (
             <View key={s._id || 'owner'} style={styles.repRow}>
-              <Text style={styles.repName}>👤 {s._id || 'Owner'}</Text>
+              <Text style={styles.repName}>{s._id || 'Owner'}</Text>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={styles.repRev}>{money(s.revenue)}</Text>
                 <Text style={styles.repMeta}>{s.count} sales</Text>

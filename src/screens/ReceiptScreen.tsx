@@ -40,8 +40,8 @@ interface CreditInfo { _id: string; invoiceNo?: number | null; reason: string; t
 // Phase 2: has this document reached ZATCA (Fatoora)?
 function ZatcaBadge({ status }: { status?: string | null }) {
   const m = status === 'REPORTED' ? { t: '✓ Reported to ZATCA · تم الإبلاغ', c: '#047857' }
-    : status === 'REJECTED' ? { t: '⚠ ZATCA rejected — check Receipt Settings', c: '#DC2626' }
-      : { t: '⏳ Sending to ZATCA…', c: '#B45309' };
+    : status === 'REJECTED' ? { t: 'ZATCA rejected — check Receipt Settings', c: '#DC2626' }
+      : { t: 'Sending to ZATCA…', c: '#B45309' };
   return <Text style={{ textAlign: 'center', color: m.c, fontSize: 12, fontWeight: '700', marginTop: 4 }}>{m.t}</Text>;
 }
 
@@ -303,24 +303,24 @@ export default function ReceiptScreen({ route }: Props) {
 
       <View style={styles.actions}>
         <TouchableOpacity style={styles.btnPrimary} onPress={() => printHtml(buildHtml(), buildText())}>
-          <Text style={styles.btnPrimaryText}>🖨️  Print / Save PDF</Text>
+          <Text style={styles.btnPrimaryText}> Print / Save PDF</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnGhost} onPress={() => sharePdf(buildHtml(), `Receipt-${receiptNo}.pdf`, buildText())}>
-          <Text style={styles.btnGhostText}>📤 Share</Text>
+          <Text style={styles.btnGhostText}>Share</Text>
         </TouchableOpacity>
       </View>
       <View style={styles.actionsRow2}>
         <TouchableOpacity style={styles.btnText} onPress={() => (sale.customerPhone
           ? Linking.openURL(whatsAppLink(sale.customerPhone, buildText())).catch(() => shareText(buildText(), `${docTitle} ${receiptNo}`))
           : shareText(buildText(), `${docTitle} ${receiptNo}`))}>
-          <Text style={styles.btnTextLabel}>💬 Send to customer</Text>
+          <Text style={styles.btnTextLabel}>Send to customer</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btnText} onPress={() => emailInvoice({ subject: `Invoice ${receiptNo}`, body: buildText(), html: buildHtml() })}>
-          <Text style={styles.btnTextLabel}>✉️ Email invoice</Text>
+          <Text style={styles.btnTextLabel}>Email invoice</Text>
         </TouchableOpacity>
         {!credit ? (
           <TouchableOpacity style={styles.btnText} onPress={() => setCancelOpen(true)}>
-            <Text style={[styles.btnTextLabel, { color: '#B91C1C' }]}>⛔ Cancel invoice</Text>
+            <Text style={[styles.btnTextLabel, { color: '#B91C1C' }]}>Cancel invoice</Text>
           </TouchableOpacity>
         ) : null}
       </View>

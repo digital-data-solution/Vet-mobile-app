@@ -38,15 +38,15 @@ export default function OutstandingScreen({ navigation }: { navigation: any }) {
         data={rows}
         keyExtractor={(r) => r._id}
         contentContainerStyle={{ padding: 16 }}
-        ListEmptyComponent={<Text style={styles.empty}>No unpaid bills. 🎉</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>No unpaid bills.</Text>}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Text style={styles.name}>{item.customerName || 'Customer'}{item.patient?.name ? ` · ${item.patient.name}` : ''}</Text>
             <Text style={styles.meta}>{new Date(item.createdAt).toLocaleDateString('en-GB')} · total {money(item.total)} · paid {money(item.amountPaid)}</Text>
             <Text style={styles.bal}>Balance {money(item.balance)}</Text>
             <View style={styles.actions}>
-              <TouchableOpacity style={styles.btn} onPress={() => setPaying(item)}><Text style={styles.btnText}>💵 Record payment</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.btn} onPress={() => navigation.navigate('Receipt', { saleId: item._id })}><Text style={styles.btnText}>🧾 Bill</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.btn} onPress={() => setPaying(item)}><Text style={styles.btnText}>Record payment</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.btn} onPress={() => navigation.navigate('Receipt', { saleId: item._id })}><Text style={styles.btnText}>Bill</Text></TouchableOpacity>
               {item.customerPhone ? <TouchableOpacity style={[styles.btn, { borderColor: '#25D366' }]} onPress={() => remind(item)}><Text style={[styles.btnText, { color: '#128C7E' }]}>WhatsApp</Text></TouchableOpacity> : null}
             </View>
           </View>

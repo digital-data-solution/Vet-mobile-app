@@ -99,7 +99,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
     setConnecting(true);
     try {
       const r = await businessFetch('/api/v1/business/reports/zatca/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ otp }) });
-      if (r.ok) { setZs(r.body?.data || null); showAlert('Connected to ZATCA ✅', r.body?.message || 'Done.'); }
+      if (r.ok) { setZs(r.body?.data || null); showAlert('Connected to ZATCA', r.body?.message || 'Done.'); }
       else showAlert('Not connected', r.body?.message || 'ZATCA did not accept the request.');
     } finally { setConnecting(false); }
   };
@@ -246,7 +246,7 @@ export default function ReceiptSettingsScreen(_props: Props) {
               {remaining.map((s) => <View key={s.key} style={styles.todoChip}><Text style={styles.todoChipText}>○ {s.label}</Text></View>)}
             </View>
           </View>
-        ) : <Text style={styles.allDone}>🎉 All set — your profile is complete!</Text>}
+        ) : <Text style={styles.allDone}>All set — your profile is complete!</Text>}
       </View>
 
       {customPricing?.active && (
@@ -394,15 +394,15 @@ export default function ReceiptSettingsScreen(_props: Props) {
             </View>
             <Text style={styles.hintText}>
               {isSaudiVat(tax.number) && tax.enabled && Number(tax.rate) === 15
-                ? '✅ Ready: new sales will print as ZATCA simplified tax invoices with QR code.'
-                : '⚠️ Needs a valid VAT number and VAT 15% switched on before it can be saved.'}
+                ? 'Ready: new sales will print as ZATCA simplified tax invoices with QR code.'
+                : 'Needs a valid VAT number and VAT 15% switched on before it can be saved.'}
             </Text>
             <View style={{ marginTop: 14, padding: 12, borderRadius: 10, backgroundColor: zs?.status === 'active' ? '#ECFDF5' : '#F9FAFB', borderWidth: 1, borderColor: zs?.status === 'active' ? '#A7F3D0' : '#E5E7EB' }}>
               <Text style={{ fontWeight: '800', color: '#111827' }}>Phase 2 — connect to ZATCA (Fatoora)</Text>
               {zs?.status === 'active' ? (
                 <>
                   <Text style={[styles.hintText, { color: '#065F46' }]}>
-                    ✅ Connected{zs.env && zs.env !== 'production' ? ` (ZATCA ${zs.env === 'sandbox' ? 'test system' : 'simulation'})` : ''}. Every invoice and credit note is digitally signed and reported to ZATCA automatically.
+                    Connected{zs.env && zs.env !== 'production' ? ` (ZATCA ${zs.env === 'sandbox' ? 'test system' : 'simulation'})` : ''}. Every invoice and credit note is digitally signed and reported to ZATCA automatically.
                   </Text>
                   <Text style={styles.hintText}>Reported: {zs.counts?.reported || 0} · Waiting: {zs.counts?.pending || 0}{zs.counts?.rejected ? ` · Rejected: ${zs.counts.rejected}` : ''}</Text>
                   {zs.counts?.pending ? (

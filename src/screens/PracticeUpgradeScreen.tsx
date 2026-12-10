@@ -104,7 +104,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.hero}>🩺 Practice Records</Text>
+      <Text style={styles.hero}>Practice Records</Text>
       <Text style={styles.sub}>
         Run your practice from the app — clients, patients, treatment history, vaccination schedules, and automatic reminders.
       </Text>
@@ -112,7 +112,7 @@ export default function PracticeUpgradeScreen({ navigation }: Props) {
       {status && (
         <View style={styles.statusCard}>
           <Text style={styles.statusTitle}>
-            {status.addonActive ? '✨ Clinic plan active' : `${status.patientCount} of ${status.freePatientLimit} free patients used`}
+            {status.addonActive ? 'Clinic plan active' : `${status.patientCount} of ${status.freePatientLimit} free patients used`}
           </Text>
           {status.addonActive ? (
             <Text style={styles.statusText}>{status.daysRemaining} day{status.daysRemaining === 1 ? '' : 's'} remaining. Buy again to extend.</Text>

@@ -215,7 +215,7 @@ export default function StaffScreen({ navigation }: Props) {
         renderItem={({ item }) => (
           <View style={[styles.row, !item.isActive && { opacity: 0.5 }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.name}>👤 {item.name}</Text>
+              <Text style={styles.name}>{item.name}</Text>
               <Text style={styles.meta}>
                 {item.role}{item.username ? ` · @${item.username}` : ' · no login'}{item.isActive ? '' : ' · inactive'}
               </Text>

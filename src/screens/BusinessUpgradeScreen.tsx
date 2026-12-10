@@ -131,7 +131,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
     const estimate = perSeat * seatQty;
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-        <Text style={styles.hero}>👥 Add staff seats</Text>
+        <Text style={styles.hero}>Add staff seats</Text>
         <Text style={styles.sub}>
           Each staff member with their own login needs a seat. Buy extra seats to grow your team.
         </Text>
@@ -174,7 +174,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.hero}>🏪 Business Suite</Text>
+      <Text style={styles.hero}>Business Suite</Text>
       <Text style={styles.sub}>
         Track your stock, record every sale, add your sales reps, and see exactly who moved what — your whole shop, in the app.
       </Text>
@@ -182,7 +182,7 @@ export default function BusinessUpgradeScreen({ navigation, route }: Props) {
       {status && (
         <View style={styles.statusCard}>
           <Text style={styles.statusTitle}>
-            {status.addonActive ? `✨ ${status.planLabel || 'Business Suite'} plan active` : `${status.productCount} of ${status.freeProductLimit} free products used`}
+            {status.addonActive ? `${status.planLabel || 'Business Suite'} plan active` : `${status.productCount} of ${status.freeProductLimit} free products used`}
           </Text>
           {status.addonActive ? (
             <Text style={styles.statusText}>{status.daysRemaining} day{status.daysRemaining === 1 ? '' : 's'} remaining. Buy again to extend.</Text>

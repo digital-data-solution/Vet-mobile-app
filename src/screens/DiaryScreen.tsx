@@ -158,7 +158,7 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
               <Text style={styles.title}>{TYPE_LABEL[a.type] || a.type}: {a.patient?.name || a.petName || 'Patient'}{a.patient?.species ? ` (${a.patient.species})` : ''}</Text>
               <Text style={styles.meta}>{[a.name, a.phone].filter(Boolean).join(' · ')}</Text>
               {a.reason ? <Text style={styles.meta}>{a.reason}</Text> : null}
-              {a.address ? <Text style={styles.meta}>📍 {a.address}{a.distanceKm ? ` · ${a.distanceKm} km` : ''}{a.callOutFee ? ` · call-out ${money(a.callOutFee)}` : ''}</Text> : null}
+              {a.address ? <Text style={styles.meta}>{a.address}{a.distanceKm ? ` · ${a.distanceKm} km` : ''}{a.callOutFee ? ` · call-out ${money(a.callOutFee)}` : ''}</Text> : null}
               <View style={styles.statusRow}>
                 {STATUS.filter(([k]) => k !== a.status).map(([k, l, c]) => (
                   <TouchableOpacity key={k} style={[styles.mini, { borderColor: c }]} onPress={() => setStatus(a, k)}><Text style={[styles.miniText, { color: c }]}>{l}</Text></TouchableOpacity>
@@ -166,7 +166,7 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
               </View>
               <View style={styles.statusRow}>
                 {a.phone ? <TouchableOpacity style={[styles.mini, { borderColor: '#25D366' }]} onPress={() => confirmOnWhatsApp(a)}><Text style={[styles.miniText, { color: '#128C7E' }]}>WhatsApp confirm</Text></TouchableOpacity> : null}
-                {a.address ? <TouchableOpacity style={styles.mini} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address!)}`)}><Text style={styles.miniText}>🗺️ Map</Text></TouchableOpacity> : null}
+                {a.address ? <TouchableOpacity style={styles.mini} onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address!)}`)}><Text style={styles.miniText}>Map</Text></TouchableOpacity> : null}
                 {a.patient?._id ? <TouchableOpacity style={styles.mini} onPress={() => navigation.navigate('PatientDetail', { patientId: a.patient!._id })}><Text style={styles.miniText}>Open patient</Text></TouchableOpacity> : null}
                 <TouchableOpacity style={styles.mini} onPress={() => openEdit(a)}><Text style={styles.miniText}>Edit</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => remove(a)}><Text style={styles.del}>Delete</Text></TouchableOpacity>
@@ -176,7 +176,7 @@ export default function DiaryScreen({ navigation }: { navigation: any }) {
           {followUps.length ? <Text style={styles.section}>Follow-ups due this day</Text> : null}
           {followUps.map((f) => (
             <TouchableOpacity key={f._id} style={styles.fuCard} onPress={() => f.patient?._id && navigation.navigate('PatientDetail', { patientId: f.patient._id })}>
-              <Text style={styles.title}>🔁 {f.patient?.name || 'Patient'}{f.reason ? ` — ${f.reason}` : ''}</Text>
+              <Text style={styles.title}>{f.patient?.name || 'Patient'}{f.reason ? ` — ${f.reason}` : ''}</Text>
               <Text style={styles.meta}>{[f.client?.name, f.client?.phone].filter(Boolean).join(' · ')}</Text>
             </TouchableOpacity>
           ))}

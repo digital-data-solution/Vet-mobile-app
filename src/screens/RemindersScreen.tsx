@@ -12,7 +12,6 @@ import { whatsAppLink } from '../utils/casePrint';
 const TEAL = '#0D9488';
 interface Item { id: string; kind: string; what: string; due: string; patient?: string; species?: string; patientId?: string; client?: string; phone?: string; remindedAt?: string | null; overdue: boolean }
 const fmt = (d: string) => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const ICON: Record<string, string> = { vaccination: '💉', deworming: '🪱', ectoparasite: '🐜', followup: '🔁', course_end: '💊' };
 
 export function reminderText(i: Item, clinic?: string): string {
   const who = i.patient || 'your pet';
@@ -65,7 +64,7 @@ export default function RemindersScreen({ navigation }: { navigation: any }) {
         ListEmptyComponent={<Text style={styles.empty}>Nothing due. Add next-due dates to vaccines/deworming and follow-up dates to visits.</Text>}
         renderItem={({ item }) => (
           <View style={[styles.card, item.overdue && styles.overdue]}>
-            <Text style={styles.title}>{ICON[item.kind] || '📌'} {item.patient || 'Patient'}{item.species ? ` (${item.species})` : ''} — {item.what}</Text>
+            <Text style={styles.title}>{item.patient || 'Patient'}{item.species ? ` (${item.species})` : ''} — {item.what}</Text>
             <Text style={[styles.meta, item.overdue && { color: '#B91C1C', fontWeight: '800' }]}>{item.overdue ? 'Overdue since' : 'Due'} {fmt(item.due)}</Text>
             <Text style={styles.meta}>{item.client || 'Owner'}{item.phone ? ` · ${item.phone}` : ' · no phone on file'}</Text>
             <View style={styles.actions}>

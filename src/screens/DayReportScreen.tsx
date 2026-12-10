@@ -152,7 +152,7 @@ export default function DayReportScreen({ navigation }: Props) {
             <>
               {day.closed && (
                 <View style={styles.closedBanner}>
-                  <Text style={styles.closedTitle}>✅ Closed by {day.closed.closedByName}</Text>
+                  <Text style={styles.closedTitle}>Closed by {day.closed.closedByName}</Text>
                   <Text style={styles.closedSub}>
                     Expected cash {naira(day.closed.expectedCash)} · Counted {day.closed.countedCash == null ? '—' : naira(day.closed.countedCash)}
                     {day.closed.countedCash != null ? ` · ${day.closed.variance === 0 ? 'Balanced' : (day.closed.variance > 0 ? `Over ${naira(day.closed.variance)}` : `Short ${naira(-day.closed.variance)}`)}` : ''}
@@ -180,7 +180,7 @@ export default function DayReportScreen({ navigation }: Props) {
                   <Text style={styles.section}>By rep</Text>
                   {day.byStaff.map((s) => (
                     <View key={s.staffName} style={styles.row}>
-                      <Text style={styles.rowName}>👤 {s.staffName}</Text>
+                      <Text style={styles.rowName}>{s.staffName}</Text>
                       <Text style={styles.rowVal}>{naira(s.revenue)} · {s.count}</Text>
                     </View>
                   ))}
@@ -196,12 +196,12 @@ export default function DayReportScreen({ navigation }: Props) {
                     <Text style={styles.saleMeta}>{s.items.length} item{s.items.length === 1 ? '' : 's'} · {s.staffName || 'Owner'} · {s.paymentMethod}{s.customerName ? ` · ${s.customerName}` : ''}</Text>
                   </View>
                   <Text style={styles.saleTime}>{new Date(s.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                  <Text style={styles.chev}>🧾›</Text>
+                  <Text style={styles.chev}>›</Text>
                 </TouchableOpacity>
               ))}
 
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.btnGhost} onPress={exportDayCsv}><Text style={styles.btnGhostText}>⬇︎ Export CSV</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btnGhost} onPress={exportDayCsv}><Text style={styles.btnGhostText}>Export CSV</Text></TouchableOpacity>
                 <TouchableOpacity style={styles.btnPrimary} onPress={() => setCloseOpen(true)}>
                   <Text style={styles.btnPrimaryText}>{day.closed ? 'Re-close Day' : 'Close Day'}</Text>
                 </TouchableOpacity>
@@ -241,7 +241,7 @@ export default function DayReportScreen({ navigation }: Props) {
               ))}
 
               <View style={styles.actions}>
-                <TouchableOpacity style={styles.btnGhost} onPress={exportMonthCsv}><Text style={styles.btnGhostText}>⬇︎ Export monthly CSV</Text></TouchableOpacity>
+                <TouchableOpacity style={styles.btnGhost} onPress={exportMonthCsv}><Text style={styles.btnGhostText}>Export monthly CSV</Text></TouchableOpacity>
               </View>
             </>
           )}

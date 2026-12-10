@@ -126,7 +126,7 @@ export default function InventoryScreen({ navigation }: Props) {
           <Text style={styles.meta}>{money(item.sellPrice)}{item.category ? ` · ${item.category}` : ''}</Text>
           <View style={styles.tagRow}>
             {item.sku ? <Text style={styles.skuTag}>{item.sku}</Text> : null}
-            {item.trackBatches ? <Text style={styles.batchTag}>{tr("📅 batches")}</Text> : null}
+            {item.trackBatches ? <Text style={styles.batchTag}>{tr("batches")}</Text> : null}
           </View>
         </View>
         <View style={styles.qtyWrap}>
@@ -145,7 +145,7 @@ export default function InventoryScreen({ navigation }: Props) {
           placeholderTextColor="#9CA3AF" returnKeyType="search" onSubmitEditing={load}
         />
         <TouchableOpacity style={[styles.filterChip, lowOnly && styles.filterChipOn]} onPress={() => setLowOnly((v) => !v)}>
-          <Text style={[styles.filterText, lowOnly && styles.filterTextOn]}>{tr("⚠️ Low")}</Text>
+          <Text style={[styles.filterText, lowOnly && styles.filterTextOn]}>{tr("Low")}</Text>
         </TouchableOpacity>
       </View>
 
@@ -196,7 +196,7 @@ export default function InventoryScreen({ navigation }: Props) {
                 onChangeText={(t: string) => setForm({ ...form, barcode: t })}
               />
               <TouchableOpacity style={[styles.miniBtn, { backgroundColor: '#059669' }]} onPress={() => setScanOpen(true)}>
-                <Text style={styles.miniBtnText}>{tr("📷 Scan")}</Text>
+                <Text style={styles.miniBtnText}>{tr("Scan")}</Text>
               </TouchableOpacity>
             </View>
 
@@ -218,7 +218,7 @@ export default function InventoryScreen({ navigation }: Props) {
                 {form.isControlled ? <Text style={styles.checkTick}>✓</Text> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.toggleTitle}>{tr("🔒 Controlled drug")}</Text>
+                <Text style={styles.toggleTitle}>{tr("Controlled drug")}</Text>
                 <Text style={styles.toggleHint}>{tr("Ketamine, diazepam, tramadol, pentobarbital… Every movement goes into the controlled-drug register.")}</Text>
               </View>
             </TouchableOpacity>

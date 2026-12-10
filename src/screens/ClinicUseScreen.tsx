@@ -74,7 +74,7 @@ export default function ClinicUseScreen({ route }: any) {
         body: JSON.stringify({ items, patientId: patient?._id, note: note.trim() || undefined, staffId: activeStaffId() }),
       });
       if (res.ok) {
-        showAlert(tr("Recorded ✅"), `${items.length} item${items.length === 1 ? '' : 's'} taken from the store${patient ? ` for ${patient.name}` : ''}. Value ${money(res.body?.data?.cost || 0)}.`);
+        showAlert(tr("Recorded"), `${items.length} item${items.length === 1 ? '' : 's'} taken from the store${patient ? ` for ${patient.name}` : ''}. Value ${money(res.body?.data?.cost || 0)}.`);
         setCart({}); setNote(''); if (!presetPatient) setPatient(null); load();
       } else showAlert(tr("Not recorded"), res.body?.message || 'Could not record.');
     } finally { setSaving(false); }
@@ -90,7 +90,7 @@ export default function ClinicUseScreen({ route }: any) {
 
       <Text style={styles.label}>{tr("For which patient?")}</Text>
       <TouchableOpacity style={styles.patientBtn} onPress={() => setPickOpen(true)}>
-        <Text style={styles.patientText}>{patient ? `🐾 ${patient.name}${patient.species ? ` (${patient.species})` : ''}${patient.client?.name ? ` · ${patient.client.name}` : ''}` : tr('🏥 General clinic / ward use — tap to pick a patient')}</Text>
+        <Text style={styles.patientText}>{patient ? `${patient.name}${patient.species ? ` (${patient.species})` : ''}${patient.client?.name ? ` · ${patient.client.name}` : ''}` : tr('General clinic / ward use — tap to pick a patient')}</Text>
       </TouchableOpacity>
 
       <Text style={styles.label}>{tr("Items used")}</Text>
@@ -99,7 +99,7 @@ export default function ClinicUseScreen({ route }: any) {
         {filtered.map((p) => (
           <Pressable key={p._id} style={[styles.pRow, p.quantity <= 0 && { opacity: 0.45 }]} onPress={() => p.quantity > 0 && add(p)}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.pName}>{p.isControlled ? '🔒 ' : ''}{p.name}</Text>
+              <Text style={styles.pName}>{p.name}</Text>
               <Text style={styles.pMeta}>{p.quantity} {p.unit || ''} {tr('in store')}</Text>
             </View>
             {cart[p._id] ? <Text style={styles.inCart}>✓</Text> : <Text style={styles.plus}>＋</Text>}
@@ -131,7 +131,7 @@ export default function ClinicUseScreen({ route }: any) {
       <Text style={[styles.label, { marginTop: 22 }]}>{tr("Recent clinic use")}</Text>
       {recent.length ? recent.map((e) => (
         <View key={e.usage} style={styles.entry}>
-          <Text style={styles.entryHead}>{new Date(e.at).toLocaleString()} · {e.by}{e.patient ? ` · 🐾 ${e.patient.name}` : ` · ${tr('general use')}`}</Text>
+          <Text style={styles.entryHead}>{new Date(e.at).toLocaleString()} · {e.by}{e.patient ? ` · ${e.patient.name}` : ` · ${tr('general use')}`}</Text>
           <Text style={styles.entryItems}>{e.items.map((i) => `${i.name} × ${i.quantity}`).join(', ')}</Text>
           <Text style={styles.entryCost}>{money(e.cost)}{e.note ? ` · ${e.note}` : ''}</Text>
         </View>
@@ -141,11 +141,11 @@ export default function ClinicUseScreen({ route }: any) {
         <View style={styles.modalWrap}><View style={styles.modalCard}>
           <Text style={styles.cardTitle}>{tr("Pick the patient")}</Text>
           <TextInput style={styles.input} value={pq} onChangeText={setPq} placeholder={tr("Search patient or owner…")} placeholderTextColor="#9CA3AF" />
-          <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(null); setPickOpen(false); }}><Text style={styles.pName}>{tr("🏥 General clinic / ward use (no patient)")}</Text></TouchableOpacity>
+          <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(null); setPickOpen(false); }}><Text style={styles.pName}>{tr("General clinic / ward use (no patient)")}</Text></TouchableOpacity>
           <FlatList data={pFiltered} keyExtractor={(p) => p._id} style={{ maxHeight: 340 }}
             renderItem={({ item }) => (
               <TouchableOpacity style={styles.pRow} onPress={() => { setPatient(item); setPickOpen(false); }}>
-                <Text style={styles.pName}>🐾 {item.name}{item.species ? ` (${item.species})` : ''}</Text>
+                <Text style={styles.pName}>{item.name}{item.species ? ` (${item.species})` : ''}</Text>
                 {item.client?.name ? <Text style={styles.pMeta}>  {item.client.name}</Text> : null}
               </TouchableOpacity>
             )} />

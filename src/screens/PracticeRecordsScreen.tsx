@@ -7,6 +7,7 @@
  */
 
 import { useTr } from '../i18n/tr';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -178,10 +179,10 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
 
           {queued.length > 0 && (
             <View style={styles.queueCard}>
-              <Text style={styles.queueTitle}>📶 {queued.length} visit{queued.length === 1 ? '' : 's'} saved on this phone, waiting to upload</Text>
+              <Text style={styles.queueTitle}>{queued.length} visit{queued.length === 1 ? '' : 's'} saved on this phone, waiting to upload</Text>
               {queued.map((v) => (
                 <Text key={v.clientRef} style={styles.queueRow} onPress={v.lastError ? () => discard(v) : undefined}>
-                  • {v.patientName} — {new Date(v.queuedAt).toLocaleString('en-GB')}{v.lastError ? `  ⚠️ ${v.lastError} (tap)` : ''}
+                  • {v.patientName} — {new Date(v.queuedAt).toLocaleString('en-GB')}{v.lastError ? `  ${v.lastError} (tap)` : ''}
                 </Text>
               ))}
               <TouchableOpacity onPress={runSync}><Text style={styles.queueBtn}>Try upload now</Text></TouchableOpacity>
@@ -191,13 +192,13 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
           {/* Clinic tools — diary, reminders, money */}
           <View style={styles.toolGrid}>
             {[
-              ['📅', 'Diary', 'Appointments, walk-ins, house calls', 'Diary'],
-              ['🔔', 'Reminders', 'Vaccines, deworming, re-checks due', 'Reminders'],
-              ['💵', 'Unpaid bills', 'Balances owed by clients', 'Outstanding'],
-              ['🏷️', 'Fee list', 'Your prices for services', 'FeeList'],
+              ['calendar-outline', 'Diary', 'Appointments, walk-ins, house calls', 'Diary'],
+              ['notifications-outline', 'Reminders', 'Vaccines, deworming, re-checks due', 'Reminders'],
+              ['wallet-outline', 'Unpaid bills', 'Balances owed by clients', 'Outstanding'],
+              ['pricetags-outline', 'Fee list', 'Your prices for services', 'FeeList'],
             ].map(([icon, title, desc, route]) => (
               <TouchableOpacity key={route} style={styles.tool} onPress={() => navigation.navigate(route)} activeOpacity={0.85}>
-                <Text style={styles.toolIcon}>{icon}</Text>
+                <Ionicons name={icon as any} size={22} color="#0F766E" style={styles.toolIcon} />
                 <Text style={styles.toolTitle}>{title}</Text>
                 <Text style={styles.toolDesc}>{desc}</Text>
               </TouchableOpacity>
@@ -206,7 +207,7 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
 
           {/* Hospital tools — wards, surgery, grooming, procedures */}
           <TouchableOpacity style={styles.clinicalCard} onPress={() => navigation.navigate('Clinical')} activeOpacity={0.85}>
-            <Text style={styles.clinicalIcon}>🏥</Text>
+            <Ionicons name="bed-outline" size={24} color="#0F766E" style={styles.clinicalIcon} />
             <View style={{ flex: 1 }}>
               <Text style={styles.clinicalTitle}>{tr("Ward · Surgery · Grooming · Procedures")}</Text>
               <Text style={styles.clinicalText}>{tr("Admit patients, log daily care, record surgeries, grooming, X-rays & more")}</Text>
@@ -217,12 +218,12 @@ export default function PracticeRecordsScreen({ navigation }: Props) {
           {/* Due soon */}
           {dueCount > 0 && (
             <View style={styles.dueCard}>
-              <Text style={styles.dueTitle}>📋 {t('practice.dueSoon', { count: dueCount })}</Text>
+              <Text style={styles.dueTitle}>{t('practice.dueSoon', { count: dueCount })}</Text>
               {dueVaccinations.slice(0, 5).map((v, i) => (
-                <Text key={`v${i}`} style={styles.dueRow}>💉 {v.patient?.name || t('practice.patient')} — {v.vaccineName}</Text>
+                <Text key={`v${i}`} style={styles.dueRow}>{v.patient?.name || t('practice.patient')} — {v.vaccineName}</Text>
               ))}
               {dueFollowUps.slice(0, 5).map((f, i) => (
-                <Text key={`f${i}`} style={styles.dueRow}>🔁 {f.patient?.name || t('practice.patient')} — {f.reason || t('practice.followUp')}</Text>
+                <Text key={`f${i}`} style={styles.dueRow}>{f.patient?.name || t('practice.patient')} — {f.reason || t('practice.followUp')}</Text>
               ))}
             </View>
           )}
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
   queueBtn: { color: TEAL, fontWeight: '800', marginTop: 8 },
   toolGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
   tool: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#E5E7EB' },
-  toolIcon: { fontSize: 22 },
+  toolIcon: { marginBottom: 2 },
   toolTitle: { fontWeight: '900', color: '#111827', marginTop: 4 },
   toolDesc: { fontSize: 11, color: '#6B7280', marginTop: 2 },
   clinicalCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECFEFF', borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: '#A5F3FC' },

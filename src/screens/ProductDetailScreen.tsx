@@ -169,12 +169,12 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
 
       <View style={styles.stockCard}>
         <Text style={[styles.stockNum, low && { color: '#DC2626' }]}>{product.quantity}</Text>
-        <Text style={styles.stockLabel}>{low ? '⚠️ Low stock' : 'in stock'}</Text>
+        <Text style={styles.stockLabel}>{low ? 'Low stock' : 'in stock'}</Text>
       </View>
 
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#059669' }]} onPress={() => setModal('restock')}><Text style={styles.actText}>＋ Restock</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#D97706' }]} onPress={() => setModal('adjust')}><Text style={styles.actText}>⚖ Adjust</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#D97706' }]} onPress={() => setModal('adjust')}><Text style={styles.actText}>Adjust</Text></TouchableOpacity>
         <TouchableOpacity style={[styles.actBtn, { backgroundColor: '#4338CA' }]} onPress={() => setModal('edit')}><Text style={styles.actText}>✎ Edit</Text></TouchableOpacity>
       </View>
 
@@ -257,7 +257,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
           <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#B91C1C', backgroundColor: edit.isControlled ? '#B91C1C' : '#fff', alignItems: 'center', justifyContent: 'center' }}>
             {edit.isControlled ? <Text style={{ color: '#fff', fontWeight: '900' }}>✓</Text> : null}
           </View>
-          <Text style={{ flex: 1, fontSize: 13, color: '#374151' }}>🔒 Controlled drug (ketamine, diazepam, tramadol…) — log every movement in the controlled-drug register</Text>
+          <Text style={{ flex: 1, fontSize: 13, color: '#374151' }}>Controlled drug (ketamine, diazepam, tramadol…) — log every movement in the controlled-drug register</Text>
         </TouchableOpacity>
         {product.trackBatches && (
           <>

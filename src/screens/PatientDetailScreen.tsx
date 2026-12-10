@@ -291,15 +291,15 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           <TouchableOpacity onPress={openEdit}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
         </View>
         <Text style={styles.patientId}>ID: {patientCode(patient._id)}</Text>
-        {patient.client?.name ? <Text style={styles.infoLine}>👤 Owner: {patient.client.name}{patient.client.phone ? ` · ${patient.client.phone}` : ''}</Text> : null}
-        {patient.allergies ? <Text style={styles.allergy}>⚠️ Allergies / alerts: {patient.allergies}</Text> : null}
+        {patient.client?.name ? <Text style={styles.infoLine}>Owner: {patient.client.name}{patient.client.phone ? ` · ${patient.client.phone}` : ''}</Text> : null}
+        {patient.allergies ? <Text style={styles.allergy}>Allergies / alerts: {patient.allergies}</Text> : null}
         <Text style={styles.infoLine}>{[patient.species, patient.breed, patient.sex && patient.sex !== 'unknown' ? sexLabel(patient.sex, patient.neutered) : ''].filter(Boolean).join(' · ') || 'No details yet'}</Text>
-        {patient.isGroup && patient.groupCount ? <Text style={styles.infoLine}>🐔 Flock / herd: {patient.groupCount}</Text> : null}
-        {patient.dob ? <Text style={styles.infoLine}>🎂 Born {fmt(patient.dob)} ({ageText(patient.dob)})</Text> : null}
-        {patient.weightKg ? <Text style={styles.infoLine}>⚖️ {patient.weightKg} kg</Text> : null}
-        {patient.color ? <Text style={styles.infoLine}>🎨 {patient.color}</Text> : null}
-        {patient.microchipId ? <Text style={styles.infoLine}>🔖 Microchip: {patient.microchipId}</Text> : null}
-        {patient.diet ? <Text style={styles.infoLine}>🍽️ Diet: {patient.diet}</Text> : null}
+        {patient.isGroup && patient.groupCount ? <Text style={styles.infoLine}>Flock / herd: {patient.groupCount}</Text> : null}
+        {patient.dob ? <Text style={styles.infoLine}>Born {fmt(patient.dob)} ({ageText(patient.dob)})</Text> : null}
+        {patient.weightKg ? <Text style={styles.infoLine}>{patient.weightKg} kg</Text> : null}
+        {patient.color ? <Text style={styles.infoLine}>{patient.color}</Text> : null}
+        {patient.microchipId ? <Text style={styles.infoLine}>Microchip: {patient.microchipId}</Text> : null}
+        {patient.diet ? <Text style={styles.infoLine}>Diet: {patient.diet}</Text> : null}
         {patient.notes ? <Text style={styles.notes}>{patient.notes}</Text> : null}
         <TouchableOpacity onPress={confirmDelete}><Text style={styles.deleteLink}>Delete Patient</Text></TouchableOpacity>
       </View>
@@ -307,21 +307,21 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       <WeightChart points={patient.treatments.filter((t) => t.weightKg).map((t) => ({ date: t.date, weightKg: t.weightKg as number }))} />
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>💉 Vaccines · Deworming · Flea/Tick</Text>
+        <Text style={styles.sectionTitle}>Vaccines · Deworming · Flea/Tick</Text>
         <TouchableOpacity style={styles.addBtn} onPress={openAddVx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
       </View>
       {patient.vaccinations.length === 0 ? (
         <Text style={styles.empty}>No vaccination records yet.</Text>
       ) : patient.vaccinations.map((v) => (
         <View key={v._id} style={styles.entryCard}>
-          <Text style={styles.entryTitle}>{v.kind === 'deworming' ? '🪱 ' : v.kind === 'ectoparasite' ? '🐜 ' : '💉 '}{v.vaccineName}{v.doseGiven ? ` · ${v.doseGiven}` : ''}</Text>
+          <Text style={styles.entryTitle}>{v.vaccineName}{v.doseGiven ? ` · ${v.doseGiven}` : ''}</Text>
           <Text style={styles.entryMeta}>Given {fmt(v.dateGiven)}{v.nextDueDate ? ` · Next due ${fmt(v.nextDueDate)}` : ''}{v.batchNo ? ` · Batch ${v.batchNo}` : ''}</Text>
           {v.notes ? <Text style={styles.entryNotes}>{v.notes}</Text> : null}
         </View>
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>📋 Visits & Treatment</Text>
+        <Text style={styles.sectionTitle}>Visits & Treatment</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => openVisit()}><Text style={styles.addBtnText}>+ New visit</Text></TouchableOpacity>
       </View>
       {patient.treatments.length === 0 ? (
@@ -335,8 +335,8 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
               <Text style={[styles.entryTitle, { flex: 1 }]}>{t.reason || t.visitType || 'Visit'} · {fmt(t.date)}</Text>
               <TouchableOpacity onPress={() => openVisit(t)}><Text style={styles.editLink}>Edit</Text></TouchableOpacity>
             </View>
-            {t.weightKg ? <Text style={styles.entryMeta}>⚖️ {t.weightKg} kg</Text> : null}
-            {vit.length ? <Text style={styles.entryMeta}>🩺 {vit.join(' · ')}</Text> : null}
+            {t.weightKg ? <Text style={styles.entryMeta}>{t.weightKg} kg</Text> : null}
+            {vit.length ? <Text style={styles.entryMeta}>{vit.join(' · ')}</Text> : null}
             {abnormal.map((e) => <Text key={e.system} style={styles.entryMeta}>• {e.system}: {e.notes || 'abnormal'}</Text>)}
             {t.differentials?.length ? <Text style={styles.entryMeta}>DDx: {t.differentials.join(', ')}</Text> : null}
             {t.diagnosis ? <Text style={styles.entryMeta}>Diagnosis{t.diagnosisStatus ? ` (${t.diagnosisStatus})` : ''}: {t.diagnosis}</Text> : null}
@@ -344,16 +344,16 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
             {t.prescriptions?.length
               ? t.prescriptions.map((r, i) => <Text key={i} style={styles.entryMeta}>℞ {rxLine(r)}</Text>)
               : t.medications ? <Text style={styles.entryMeta}>Medications: {t.medications}</Text> : null}
-            {t.followUpDate ? <Text style={styles.entryMeta}>🔁 Follow-up: {fmt(t.followUpDate)}</Text> : null}
-            {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>{a.kind === 'video' ? '🎬' : a.kind === 'document' ? '📄' : '🖼️'} {a.label || `File ${i + 1}`}</Text>)}
+            {t.followUpDate ? <Text style={styles.entryMeta}>Follow-up: {fmt(t.followUpDate)}</Text> : null}
+            {t.attachments?.map((a, i) => <Text key={a.url} style={styles.attachLink} onPress={() => Linking.openURL(a.url)}>{a.label || `File ${i + 1}`}</Text>)}
             {t.notes ? <Text style={styles.entryNotes}>{t.notes}</Text> : null}
             {t.createdByName ? <Text style={styles.entryNotes}>By {t.createdByName}</Text> : null}
             <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'pdf')}><Text style={styles.actText}>📄 Case PDF</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'pdf')}><Text style={styles.actText}>Case PDF</Text></TouchableOpacity>
               <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'rx', 'pdf')}><Text style={styles.actText}>℞ Prescription</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>🖨️ Print</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.actBtn} onPress={() => printVisit(t, 'case', 'print')}><Text style={styles.actText}>Print</Text></TouchableOpacity>
               <TouchableOpacity style={[styles.actBtn, { borderColor: '#25D366' }]} onPress={() => whatsAppVisit(t)}><Text style={[styles.actText, { color: '#128C7E' }]}>WhatsApp owner</Text></TouchableOpacity>
-              <TouchableOpacity style={[styles.actBtn, { borderColor: '#4338CA' }]} onPress={() => billVisit(t)}><Text style={[styles.actText, { color: '#4338CA' }]}>🧾 Bill</Text></TouchableOpacity>
+              <TouchableOpacity style={[styles.actBtn, { borderColor: '#4338CA' }]} onPress={() => billVisit(t)}><Text style={[styles.actText, { color: '#4338CA' }]}>Bill</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => deleteVisit(t._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
             </View>
           </View>
@@ -361,7 +361,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       })}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>🩺 Items used from store</Text>
+        <Text style={styles.sectionTitle}>Items used from store</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => patient && navigation.navigate('ClinicUse', { patient: { _id: patient._id, name: patient.name, species: patient.species } })}><Text style={styles.addBtnText}>+ Record use</Text></TouchableOpacity>
       </View>
       {used.length === 0 ? <Text style={styles.empty}>Drugs, fluids and consumables used on this patient appear here.</Text> : used.slice(0, 10).map((u) => (
@@ -372,10 +372,10 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>🧾 Bills & Payments</Text>
+        <Text style={styles.sectionTitle}>Bills & Payments</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => billVisit()}><Text style={styles.addBtnText}>+ New bill</Text></TouchableOpacity>
       </View>
-      {invoices.length === 0 ? <Text style={styles.empty}>No bills yet. Tap “🧾 Bill” on a visit.</Text> : invoices.map((inv) => (
+      {invoices.length === 0 ? <Text style={styles.empty}>No bills yet. Tap “Bill” on a visit.</Text> : invoices.map((inv) => (
         <View key={inv._id} style={styles.entryCard}>
           <View style={styles.rowBetween}>
             <Text style={styles.entryTitle}>{fmt(inv.createdAt)} · {money(inv.total)}</Text>
@@ -386,13 +386,13 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           {inv.balance > 0 ? <Text style={[styles.entryMeta, { color: '#B91C1C', fontWeight: '800' }]}>Balance {money(inv.balance)}</Text> : null}
           <View style={styles.actionRow}>
             <TouchableOpacity style={styles.actBtn} onPress={() => navigation.navigate('Receipt', { saleId: inv._id })}><Text style={styles.actText}>View / print</Text></TouchableOpacity>
-            {inv.balance > 0 ? <TouchableOpacity style={styles.actBtn} onPress={() => setPaying(inv)}><Text style={styles.actText}>💵 Record payment</Text></TouchableOpacity> : null}
+            {inv.balance > 0 ? <TouchableOpacity style={styles.actBtn} onPress={() => setPaying(inv)}><Text style={styles.actText}>Record payment</Text></TouchableOpacity> : null}
           </View>
         </View>
       ))}
 
       <View style={styles.rowBetween}>
-        <Text style={styles.sectionTitle}>🧪 Lab Results</Text>
+        <Text style={styles.sectionTitle}>Lab Results</Text>
         <TouchableOpacity style={styles.addBtn} onPress={openAddLx}><Text style={styles.addBtnText}>+ Add</Text></TouchableOpacity>
       </View>
       {(!patient.labResults || patient.labResults.length === 0) ? (
@@ -408,7 +408,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           {l.referenceRange ? <Text style={styles.entryMeta}>Reference: {l.referenceRange}</Text> : null}
           {l.notes ? <Text style={styles.entryNotes}>{l.notes}</Text> : null}
           <View style={styles.rowBetween}>
-            {l.attachmentUrl ? <Text style={styles.attachLink} onPress={() => Linking.openURL(l.attachmentUrl!)}>📎 View attachment</Text> : <Text style={styles.entryNotes}>No file attached</Text>}
+            {l.attachmentUrl ? <Text style={styles.attachLink} onPress={() => Linking.openURL(l.attachmentUrl!)}>View attachment</Text> : <Text style={styles.entryNotes}>No file attached</Text>}
             <TouchableOpacity onPress={() => deleteLx(l._id)}><Text style={styles.deleteSmall}>Delete</Text></TouchableOpacity>
           </View>
         </View>
@@ -508,7 +508,7 @@ export default function PatientDetailScreen({ route, navigation }: Props) {
           <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder="Notes" multiline value={lxNotes} onChangeText={setLxNotes} />
 
           <TouchableOpacity style={styles.attachBtn} onPress={pickLxAttachment} disabled={lxUploading}>
-            {lxUploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.attachBtnText}>{lxAttachment ? '✓ Photo attached — change' : '📎 Attach result photo'}</Text>}
+            {lxUploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.attachBtnText}>{lxAttachment ? '✓ Photo attached — change' : 'Attach result photo'}</Text>}
           </TouchableOpacity>
 
           <View style={styles.modalActions}>

@@ -165,6 +165,18 @@ export const SURGERY_TYPES = [
   'Skin Graft', 'Dewclaw Removal', 'Cherry Eye Repair', 'Other',
 ];
 
+// Surgery categories → procedures (the category is saved with the record)
+export const SURGERY_CATEGORIES: Record<string, string[]> = {
+  'Sterilisation': ['Spay (OVH)', 'Ovariectomy', 'Neuter / Castration', 'Cryptorchid Castration', 'Vasectomy', 'Other'],
+  'Soft tissue': ['Caesarean Section', 'Pyometra Surgery', 'Cystotomy (bladder stones)', 'Enterotomy / Foreign Body', 'Gastrotomy', 'Intestinal Resection & Anastomosis', 'Gastric Dilatation-Volvulus (GDV)', 'Exploratory Laparotomy', 'Splenectomy', 'Mass / Tumour Removal', 'Mastectomy', 'Hernia Repair', 'Wound Repair / Laceration', 'Abscess Drainage', 'Skin Graft', 'Anal Sac Removal', 'Urethrostomy', 'Other'],
+  'Orthopaedic': ['Fracture Repair / Orthopaedic', 'Fracture Repair (pin / plate / wire)', 'Cruciate Ligament Repair', 'Patella Luxation Repair', 'Hip: Femoral Head Ostectomy (FHO)', 'Joint Luxation Reduction', 'Amputation', 'Tail Amputation', 'Dewclaw Removal', 'Other'],
+  'Dental': ['Dental Surgery', 'Scale & Polish', 'Tooth Extraction', 'Oral Mass Removal', 'Jaw Fracture Repair', 'Other'],
+  'Ophthalmic': ['Eye Surgery / Enucleation', 'Cherry Eye Repair', 'Entropion / Ectropion Correction', 'Third Eyelid Flap', 'Other'],
+  'Ear': ['Ear (Aural) Surgery', 'Aural Haematoma Repair', 'Lateral Ear Canal Resection', 'Other'],
+  'Livestock & poultry': ['Rumenotomy', 'Caesarean (ruminant)', 'Dehorning', 'Hoof Surgery', 'Castration (livestock)', 'Prolapse Repair', 'Caponisation', 'Other'],
+  'Other': ['Other'],
+};
+
 export const ANAESTHESIA_TYPES = [
   'General (inhalant / isoflurane)', 'General (injectable)', 'Ketamine + Xylazine', 'Ketamine + Diazepam',
   'Propofol', 'Local / Regional', 'Sedation only', 'Epidural', 'None', 'Other',

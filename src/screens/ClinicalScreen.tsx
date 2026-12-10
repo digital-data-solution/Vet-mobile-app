@@ -15,7 +15,7 @@ import {
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import Dropdown from '../components/Dropdown';
-import { SURGERY_TYPES, ANAESTHESIA_TYPES, SURGERY_OUTCOMES, GROOMING_SERVICES, PROCEDURE_CATEGORIES } from '../constants/clinicalOptions';
+import { SURGERY_TYPES, SURGERY_CATEGORIES, ANAESTHESIA_TYPES, SURGERY_OUTCOMES, GROOMING_SERVICES, PROCEDURE_CATEGORIES } from '../constants/clinicalOptions';
 
 const ACCENT = '#0D9488';
 type Tab = 'ward' | 'surgery' | 'grooming' | 'procedures';
@@ -67,6 +67,7 @@ export default function ClinicalScreen(props: any) {
   const [logTemp, setLogTemp] = useState('');
   const [logMed, setLogMed] = useState('');
   const [sxProc, setSxProc] = useState('');
+  const [sxCat, setSxCat] = useState('');
   const [sxSurgeon, setSxSurgeon] = useState('');
   const [sxAnaes, setSxAnaes] = useState('');
   const [sxOutcome, setSxOutcome] = useState('Successful');
@@ -106,7 +107,7 @@ export default function ClinicalScreen(props: any) {
     setSelPatient(pt);
     setPickerOpen(false);
     if (pickerFor === 'admit') { setReason(''); setWard(''); setAdmitOpen(true); }
-    else if (pickerFor === 'surgery') { setSxProc(''); setSxSurgeon(''); setSxAnaes(''); setSxOutcome('Successful'); setSxNotes(''); setSurgeryOpen(true); }
+    else if (pickerFor === 'surgery') { setSxCat(''); setSxProc(''); setSxSurgeon(''); setSxAnaes(''); setSxOutcome('Successful'); setSxNotes(''); setSurgeryOpen(true); }
     else if (pickerFor === 'grooming') { setGrmService(''); setGrmGroomer(''); setGrmPrice(''); setGrmNotes(''); setGroomOpen(true); }
     else if (pickerFor === 'procedure') { setPrCategory(''); setPrTitle(''); setPrBy(''); setPrFindings(''); setPrCost(''); setProcOpen(true); }
   };
@@ -152,12 +153,13 @@ export default function ClinicalScreen(props: any) {
   };
 
   const saveSurgery = async () => {
-    if (!selPatient || !sxProc.trim()) { showAlert('Procedure needed', 'Enter the procedure.'); return; }
+    if (!selPatient || !sxCat) { showAlert('Category needed', 'Pick the surgery category.'); return; }
+    if (!sxProc.trim()) { showAlert('Procedure needed', 'Enter the procedure.'); return; }
     setBusy(true);
     try {
       const res = await businessFetch(`/api/v1/practice/patients/${selPatient._id}/surgeries`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ procedure: sxProc, surgeon: sxSurgeon, anaesthesia: sxAnaes, outcome: mapOutcome(sxOutcome), notes: sxNotes }),
+        body: JSON.stringify({ category: sxCat || undefined, procedure: sxProc, surgeon: sxSurgeon, anaesthesia: sxAnaes, outcome: mapOutcome(sxOutcome), notes: sxNotes }),
       });
       if (res.ok) { setSurgeryOpen(false); showAlert('Saved', 'Surgery record saved.'); }
       else showAlert('Could not save', res.body?.message || 'Failed.');
@@ -201,10 +203,10 @@ export default function ClinicalScreen(props: any) {
   return (
     <View style={styles.container}>
       <View style={styles.tabs}>
-        <TabBtn id="ward" label="🏥 Ward" />
-        <TabBtn id="surgery" label="🔪 Surgery" />
-        <TabBtn id="grooming" label="✂️ Groom" />
-        <TabBtn id="procedures" label="🩻 Procedures" />
+        <TabBtn id="ward" label="Ward" />
+        <TabBtn id="surgery" label="Surgery" />
+        <TabBtn id="grooming" label="Grooming" />
+        <TabBtn id="procedures" label="Procedures" />
       </View>
 
       {loading ? (
@@ -295,7 +297,8 @@ export default function ClinicalScreen(props: any) {
 
       {/* ── Surgery modal ── */}
       <FormModal visible={surgeryOpen} title={`Surgery — ${selPatient?.name || ''}`} onClose={() => setSurgeryOpen(false)} onSubmit={saveSurgery} busy={busy} submitLabel="Save">
-        <Dropdown label="Procedure *" value={sxProc} onChange={setSxProc} options={SURGERY_TYPES} placeholder="Pick a procedure" />
+        <Dropdown label="Category *" value={sxCat} onChange={(v: string) => { setSxCat(v); setSxProc(''); }} options={Object.keys(SURGERY_CATEGORIES)} placeholder="Soft tissue, orthopaedic, dental, sterilisation…" allowFreeText={false} />
+        <Dropdown label="Procedure *" value={sxProc} onChange={setSxProc} options={sxCat ? SURGERY_CATEGORIES[sxCat] : SURGERY_TYPES} placeholder="Pick a procedure" />
         <Field label="Surgeon" value={sxSurgeon} onChange={setSxSurgeon} placeholder="Dr. name" />
         <Dropdown label="Anaesthesia" value={sxAnaes} onChange={setSxAnaes} options={ANAESTHESIA_TYPES} placeholder="Pick anaesthesia" />
         <Dropdown label="Outcome" value={sxOutcome} onChange={setSxOutcome} options={SURGERY_OUTCOMES} placeholder="Outcome" allowFreeText={false} />
