@@ -7,6 +7,7 @@
  * their name is stamped on everything they do.
  */
 import { useTr } from '../i18n/tr';
+import { Ionicons } from '@expo/vector-icons';
 import LanguagePicker from '../components/LanguagePicker';
 import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -44,6 +45,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const [selStaff, setSelStaff]     = useState<Staff | null>(null);
   const [pin, setPin]               = useState('');
   const [verifying, setVerifying]   = useState(false);
+  const [openDept, setOpenDept]     = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -116,11 +118,75 @@ export default function BusinessScreen({ navigation }: Props) {
   const perms   = staffAuth?.permissions;
   const can = (key: keyof NonNullable<typeof perms>) => !isStaff || !!perms?.[key];
 
+  // ── Clinic departments (reception → consultation → lab → … → settings) ──
+  type DeptItem = { icon: string; title: string; desc: string; route: string; params?: any; show?: boolean; badge?: number };
+  const records = !isStaff || !!perms?.reception || !!perms?.clinical || !!perms?.lab;
+  const clinicalOk = !isStaff || !!perms?.clinical;
+  const labOk = !isStaff || !!perms?.lab || !!perms?.clinical;
+  const low = status?.lowStockCount || 0;
+  const allDepts: { key: string; icon: string; title: string; items: DeptItem[]; badge?: number }[] = [
+    { key: 'reception', icon: 'person-add-outline', title: 'Reception', items: [
+      { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: records },
+      { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: records },
+      { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: records },
+    ] },
+    { key: 'consult', icon: 'medkit-outline', title: 'Consultation', items: [
+      { icon: 'document-text-outline', title: 'Patient records', desc: 'History, examination, diagnosis, treatment and prescriptions', route: 'PracticeRecords', show: records },
+      { icon: 'shield-checkmark-outline', title: 'Vaccinations due', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: records },
+      { icon: 'pricetags-outline', title: 'Fee list', desc: 'Your prices for services', route: 'FeeList', show: !isStaff },
+    ] },
+    { key: 'lab', icon: 'flask-outline', title: 'Laboratory', items: [
+      { icon: 'flask-outline', title: 'Lab results', desc: 'Open a patient to add or view lab results', route: 'PracticeRecords', show: labOk },
+      { icon: 'clipboard-outline', title: 'Tests & procedures', desc: 'Blood tests, skin scrapes, blood pressure and other procedures', route: 'Clinical', params: { tab: 'procedures' }, show: labOk },
+    ] },
+    { key: 'imaging', icon: 'scan-outline', title: 'Imaging', items: [
+      { icon: 'scan-outline', title: 'X-ray & ultrasound', desc: 'Record imaging findings', route: 'Clinical', params: { tab: 'procedures' }, show: labOk },
+    ] },
+    { key: 'pharmacy', icon: 'cube-outline', title: 'Pharmacy & Store', badge: low, items: [
+      { icon: 'cube-outline', title: 'Inventory', desc: 'Products, stock levels, restock', route: 'Inventory', show: can('manageInventory'), badge: low },
+      { icon: 'medical-outline', title: 'Use in clinic', desc: 'Drugs, IV fluids, cotton wool… taken from the store for treatment', route: 'ClinicUse', show: can('sell') },
+      { icon: 'storefront-outline', title: 'Store report', desc: 'What came in, sold, used in clinic, damaged or missing', route: 'StoreReport', show: can('viewReports') },
+      { icon: 'lock-closed-outline', title: 'Controlled-Drug Register', desc: 'Ketamine, diazepam, tramadol… running balance & who', route: 'ControlledRegister', show: can('viewReports') },
+      { icon: 'search-outline', title: 'Audit Log', desc: 'Every stock move, who did it, when', route: 'AuditLog', show: !isStaff || !!perms?.adjustStock || !!perms?.manageInventory },
+    ] },
+    { key: 'ward', icon: 'bed-outline', title: 'Ward', items: [
+      { icon: 'bed-outline', title: 'Admissions & daily care', desc: 'Admit, daily treatment notes, discharge', route: 'Clinical', params: { tab: 'ward' }, show: clinicalOk },
+    ] },
+    { key: 'surgery', icon: 'cut-outline', title: 'Surgery', items: [
+      { icon: 'cut-outline', title: 'Surgery records', desc: 'Soft tissue, orthopaedic, dental, sterilisation', route: 'Clinical', params: { tab: 'surgery' }, show: clinicalOk },
+    ] },
+    { key: 'grooming', icon: 'water-outline', title: 'Grooming & Boarding', items: [
+      { icon: 'water-outline', title: 'Grooming', desc: 'Grooming records and notes', route: 'Clinical', params: { tab: 'grooming' }, show: clinicalOk },
+      { icon: 'calendar-outline', title: 'Boarding bookings', desc: 'Book stays in the diary', route: 'Diary', show: records },
+    ] },
+    { key: 'billing', icon: 'card-outline', title: 'Billing & Sales', items: [
+      { icon: 'receipt-outline', title: 'Record a Sale', desc: 'Ring up items — stock updates instantly', route: 'RecordSale', show: can('sell') },
+      { icon: 'wallet-outline', title: 'Unpaid bills', desc: 'Balances owed by clients', route: 'Outstanding', show: records },
+      { icon: 'today-outline', title: 'Day Close & Reports', desc: 'Balance the till, close each day, monthly CSV', route: 'DayReport', show: can('viewReports') },
+    ] },
+    { key: 'reports', icon: 'bar-chart-outline', title: 'Reports', items: [
+      { icon: 'bar-chart-outline', title: 'Sales & Reports', desc: 'Revenue, profit, per-rep breakdown', route: 'SalesReport', show: can('viewReports') },
+      { icon: 'storefront-outline', title: 'Store report', desc: 'What came in, sold, used in clinic, damaged or missing', route: 'StoreReport', show: can('viewReports') },
+    ] },
+    { key: 'staff', icon: 'people-outline', title: 'Staff', items: [
+      { icon: 'people-outline', title: 'Staff & logins', desc: 'Add staff, set logins & permissions', route: 'Staff', show: can('manageStaff') },
+    ] },
+    { key: 'settings', icon: 'settings-outline', title: 'Settings', items: [
+      { icon: 'settings-outline', title: 'Settings', desc: 'Tax, logo, currency, language, PIN & more', route: 'ReceiptSettings', show: !isStaff },
+      { icon: 'star-outline', title: 'Upgrade / Renew', desc: 'Plans and renewal', route: 'BusinessUpgrade', show: !isStaff },
+    ] },
+  ];
+  const depts = allDepts
+    .map((d) => ({ ...d, items: d.items.filter((i) => i.show !== false) }))
+    .filter((d) => d.items.length > 0);
+  const current = depts.find((d) => d.key === openDept) || null;
+  const go = (it: DeptItem) => navigation.navigate(it.route, it.params);
+
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#4338CA" /></View>;
 
   const Tile = ({ icon, title, desc, onPress, badge }: any) => (
     <Pressable style={styles.tile} onPress={onPress}>
-      <Text style={styles.tileIcon}>{icon}</Text>
+      <View style={styles.tileIconBox}><Ionicons name={icon} size={20} color={ACCENT} /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.tileTitle}>{title}</Text>
         <Text style={styles.tileDesc}>{desc}</Text>
@@ -133,7 +199,7 @@ export default function BusinessScreen({ navigation }: Props) {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {isTrial ? (
         <View style={styles.trialBar}>
-          <Text style={styles.trialTitle}>{tr(trialDays === 1 ? '🎁 Free trial · {n} day left' : '🎁 Free trial · {n} days left', { n: trialDays })}</Text>
+          <Text style={styles.trialTitle}>{tr(trialDays === 1 ? 'Free trial · {n} day left' : 'Free trial · {n} days left', { n: trialDays })}</Text>
           <Text style={styles.trialText}>{tr("This is your own clinic space, free for 30 days. Start by adding your products in Inventory, then record your first sale. Only you can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>
           <Pressable onPress={() => clearStaffSession()} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
             <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Exit trial")}</Text>
@@ -151,7 +217,7 @@ export default function BusinessScreen({ navigation }: Props) {
         <View style={styles.repBar}>
           <View style={{ flex: 1 }}>
             <Text style={styles.repLabel}>Signed in as{staffAuth?.businessName ? ` · ${staffAuth.businessName}` : ''}</Text>
-            <Text style={styles.repName}>👤 {staffAuth?.name}{staffAuth?.role ? ` · ${staffAuth.role}` : ''}</Text>
+            <Text style={styles.repName}>{staffAuth?.name}{staffAuth?.role ? ` · ${staffAuth.role}` : ''}</Text>
           </View>
           <TouchableOpacity style={styles.repBtnGhost} onPress={staffLogout}><Text style={styles.repBtnGhostText}>{tr("Log out")}</Text></TouchableOpacity>
         </View>
@@ -159,7 +225,7 @@ export default function BusinessScreen({ navigation }: Props) {
         <View style={styles.repBar}>
           <View style={{ flex: 1 }}>
             <Text style={styles.repLabel}>{tr("Selling as")}</Text>
-            <Text style={styles.repName}>{rep ? `👤 ${rep.name}` : tr('👑 Owner')}</Text>
+            <Text style={styles.repName}>{rep ? rep.name : tr('Owner')}</Text>
           </View>
           <TouchableOpacity style={styles.repBtn} onPress={openSwitch}><Text style={styles.repBtnText}>{tr("Switch")}</Text></TouchableOpacity>
           {rep && <TouchableOpacity style={styles.repBtnGhost} onPress={signOutRep}><Text style={styles.repBtnGhostText}>{tr("Owner")}</Text></TouchableOpacity>}
@@ -172,9 +238,9 @@ export default function BusinessScreen({ navigation }: Props) {
           <Text style={styles.statBig}>{money(status.today.total)}</Text>
           <Text style={styles.statSub}>{tr(status.today.count === 1 ? '{n} sale today' : '{n} sales today', { n: status.today.count })}</Text>
           <View style={styles.statRow}>
-            {status.planLabel && <Text style={[styles.statChip, styles.statPlan]}>⭐ {tr(status.planLabel)}</Text>}
-            <Text style={styles.statChip}>📦 {tr('{n} products', { n: `${status.productCount}${status.maxProducts ? `/${status.maxProducts}` : ''}` })}</Text>
-            {status.lowStockCount > 0 && <Text style={[styles.statChip, styles.statWarn]}>⚠️ {tr('{n} low', { n: status.lowStockCount })}</Text>}
+            {status.planLabel && <Text style={[styles.statChip, styles.statPlan]}>{tr(status.planLabel)}</Text>}
+            <Text style={styles.statChip}>{tr('{n} products', { n: `${status.productCount}${status.maxProducts ? `/${status.maxProducts}` : ''}` })}</Text>
+            {status.lowStockCount > 0 && <Text style={[styles.statChip, styles.statWarn]}>{tr('{n} low', { n: status.lowStockCount })}</Text>}
           </View>
         </View>
       )}
@@ -187,18 +253,25 @@ export default function BusinessScreen({ navigation }: Props) {
         </Pressable>
       )}
 
-      {can('sell')            && <Tile icon="🧾" title={tr("Record a Sale")} desc={tr("Ring up items — stock updates instantly")} onPress={() => navigation.navigate('RecordSale')} />}
-      {can('manageInventory') && <Tile icon="📦" title={tr("Inventory")} desc={tr("Products, stock levels, restock")} badge={status?.lowStockCount || 0} onPress={() => navigation.navigate('Inventory')} />}
-      {can('sell')            && <Tile icon="🩺" title={tr("Use in clinic")} desc={tr("Drugs, IV fluids, cotton wool… taken from the store for treatment")} onPress={() => navigation.navigate('ClinicUse')} />}
-      {can('viewReports')     && <Tile icon="🏪" title={tr("Store report")} desc={tr("What came in, sold, used in clinic, damaged or missing")} onPress={() => navigation.navigate('StoreReport')} />}
-      {can('viewReports')     && <Tile icon="📊" title={tr("Sales & Reports")} desc={tr("Revenue, profit, per-rep breakdown")} onPress={() => navigation.navigate('SalesReport')} />}
-      {can('viewReports')     && <Tile icon="📅" title={tr("Day Close & Reports")} desc={tr("Balance the till, close each day, monthly CSV")} onPress={() => navigation.navigate('DayReport')} />}
-      {can('manageStaff')     && <Tile icon="👥" title={tr("Sales Reps")} desc={tr("Add staff, set logins & permissions")} onPress={() => navigation.navigate('Staff')} />}
-      {!isStaff && <Tile icon="⚙️" title={tr("Settings")} desc={tr("Tax, logo, currency, language, PIN & more")} onPress={() => navigation.navigate('ReceiptSettings')} />}
-      {(!isStaff || perms?.reception || perms?.clinical || perms?.lab) && <Tile icon="🏥" title={tr("Practice Records")} desc={tr("Clients, patients, treatments, lab results")} onPress={() => navigation.navigate('PracticeRecords')} />}
-      {(!isStaff || perms?.adjustStock || perms?.manageInventory) && <Tile icon="🔎" title={tr("Audit Log")} desc={tr("Every stock move, who did it, when")} onPress={() => navigation.navigate('AuditLog')} />}
-      {can('viewReports') && <Tile icon="🔒" title={tr("Controlled-Drug Register")} desc={tr("Ketamine, diazepam, tramadol… running balance & who")} onPress={() => navigation.navigate('ControlledRegister')} />}
-      {!isStaff && <Tile icon="⭐" title={tr("Upgrade / Renew")} desc={status?.addonActive ? tr('{n} days left', { n: status.daysRemaining }) : tr('Unlock unlimited + reps')} onPress={() => navigation.navigate('BusinessUpgrade')} />}
+      {/* Clinic departments: one icon per department, its sections inside */}
+      <View style={styles.deptGrid}>
+        {depts.map((d) => (
+          <TouchableOpacity key={d.key} style={[styles.dept, openDept === d.key && styles.deptOn]} activeOpacity={0.85}
+            onPress={() => (d.items.length === 1 ? go(d.items[0]) : setOpenDept(openDept === d.key ? null : d.key))}>
+            <View style={[styles.deptIconBox, openDept === d.key && styles.deptIconBoxOn]}><Ionicons name={d.icon as any} size={24} color={openDept === d.key ? '#fff' : ACCENT} /></View>
+            <Text style={[styles.deptTitle, openDept === d.key && styles.deptTitleOn]} numberOfLines={2}>{tr(d.title)}</Text>
+            {d.badge ? <View style={styles.deptBadge}><Text style={styles.badgeText}>{d.badge}</Text></View> : null}
+          </TouchableOpacity>
+        ))}
+      </View>
+      {current && (
+        <View style={styles.deptPanel}>
+          <Text style={styles.deptPanelTitle}>{tr(current.title)}</Text>
+          {current.items.map((it) => (
+            <Tile key={it.title} icon={it.icon} title={tr(it.title)} desc={tr(it.desc)} badge={it.badge || 0} onPress={() => go(it)} />
+          ))}
+        </View>
+      )}
 
       {/* Rep switch modal */}
       <Modal visible={switchOpen} transparent animationType="slide" onRequestClose={() => setSwitchOpen(false)}>
@@ -210,7 +283,7 @@ export default function BusinessScreen({ navigation }: Props) {
                 {staff.length === 0 && <Text style={styles.modalHint}>{tr("No reps yet. Add them under Sales Reps.")}</Text>}
                 {staff.map((s) => (
                   <TouchableOpacity key={s._id} style={styles.staffRow} onPress={() => setSelStaff(s)}>
-                    <Text style={styles.staffName}>👤 {s.name}</Text>
+                    <Text style={styles.staffName}>{s.name}</Text>
                     <Text style={styles.staffRole}>{s.role}</Text>
                   </TouchableOpacity>
                 ))}
@@ -235,6 +308,7 @@ export default function BusinessScreen({ navigation }: Props) {
   );
 }
 
+const ACCENT = '#0F766E';
 const styles = StyleSheet.create({
   langCard: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 12, marginBottom: 12, borderWidth: 1, borderColor: '#E5E7EB' },
   trialBar: { backgroundColor: '#ECFDF5', borderColor: '#10B981', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
@@ -263,11 +337,22 @@ const styles = StyleSheet.create({
   upBanner: { backgroundColor: '#FEF9C3', borderRadius: 12, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: '#FDE68A' },
   upBannerText: { color: '#854D0E', fontSize: 13, fontWeight: '600', lineHeight: 18 },
 
-  tile: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#E5E7EB' },
+  deptGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginBottom: 4 },
+  dept: { width: '30.3%', marginHorizontal: '1.5%', marginBottom: 10, backgroundColor: '#fff', borderRadius: 10, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', borderWidth: 1, borderColor: '#E4E4E7', minHeight: 100 },
+  deptOn: { borderColor: ACCENT },
+  deptIconBox: { width: 44, height: 44, borderRadius: 10, backgroundColor: '#F0FDFA', alignItems: 'center', justifyContent: 'center' },
+  deptIconBoxOn: { backgroundColor: ACCENT },
+  deptTitle: { fontSize: 12.5, fontWeight: '600', color: '#18181B', marginTop: 9, textAlign: 'center', letterSpacing: 0.1 },
+  deptTitleOn: { color: ACCENT },
+  deptBadge: { position: 'absolute', top: 6, right: 6, backgroundColor: '#D97706', minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  deptPanel: { backgroundColor: '#FAFAFA', borderRadius: 10, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: '#E4E4E7' },
+  deptPanelTitle: { fontSize: 12, fontWeight: '700', color: '#71717A', marginBottom: 10, marginLeft: 2, textTransform: 'uppercase', letterSpacing: 0.8 },
+  tile: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: '#E4E4E7' },
+  tileIconBox: { width: 36, height: 36, borderRadius: 8, backgroundColor: '#F0FDFA', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   tileIcon: { fontSize: 24, marginRight: 14 },
-  tileTitle: { fontSize: 16, fontWeight: '800', color: '#111827' },
-  tileDesc:  { fontSize: 12.5, color: '#6B7280', marginTop: 2 },
-  tileArrow: { fontSize: 26, color: '#9CA3AF', fontWeight: '900', marginLeft: 8 },
+  tileTitle: { fontSize: 15, fontWeight: '600', color: '#18181B' },
+  tileDesc:  { fontSize: 12.5, color: '#71717A', marginTop: 2 },
+  tileArrow: { fontSize: 22, color: '#A1A1AA', fontWeight: '400', marginLeft: 8 },
   badge: { backgroundColor: '#F59E0B', minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeText: { color: '#fff', fontWeight: '900', fontSize: 12 },
 

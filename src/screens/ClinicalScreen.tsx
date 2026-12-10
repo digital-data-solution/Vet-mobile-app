@@ -41,8 +41,8 @@ function daysBetween(a?: string, b?: string) {
   return Math.max(1, Math.ceil((end.getTime() - new Date(a).getTime()) / 86400000));
 }
 
-export default function ClinicalScreen(_props: any) {
-  const [tab, setTab] = useState<Tab>('ward');
+export default function ClinicalScreen(props: any) {
+  const [tab, setTab] = useState<Tab>((props?.route?.params?.tab as Tab) || 'ward');
   const [patients, setPatients] = useState<Patient[]>([]);
   const [stays, setStays] = useState<Stay[]>([]);
   const [loading, setLoading] = useState(true);
