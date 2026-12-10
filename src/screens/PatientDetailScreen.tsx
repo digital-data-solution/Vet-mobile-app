@@ -22,7 +22,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
 import Dropdown from '../components/Dropdown';
@@ -335,18 +335,18 @@ ${clinicName}` : ''}`;
     setLxOpen(true);
   };
 
+  // Lab report, machine printout, X-ray or scan image: photo or PDF, up to 10 MB.
   const pickLxAttachment = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') { showAlert(tr("Permission needed"), tr("Allow photo access to attach a result.")); return; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (result.canceled || !result.assets?.[0]) return;
+    const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
+    if (r.canceled || !r.assets?.[0]) return;
+    const a = r.assets[0];
+    if (a.size && a.size > 10 * 1024 * 1024) { showAlert(tr("File too large"), tr("Photos and documents can be up to 10 MB.")); return; }
+    const ext = (a.name?.includes('.') ? a.name.split('.').pop() : a.mimeType === 'application/pdf' ? 'pdf' : 'jpg')!.toLowerCase();
     setLxUploading(true);
     try {
-      const uri = result.assets[0].uri;
-      const ext = uri.split('.').pop()?.toLowerCase() || 'jpg';
-      const up = await uploadFile('/api/upload/asset', uri, `lab-result.${ext}`, { folder: 'lab-results' }, 'image');
+      const up = await uploadFile('/api/upload/clinical-file', a.uri, `lab-result.${ext}`, undefined, 'file');
       if (up.ok && up.body?.url) setLxAttachment(up.body.url);
-      else showAlert(tr("Upload failed"), up.userMessage || 'Could not upload the file.');
+      else showAlert(tr("Upload failed"), up.userMessage || tr('Could not upload the file.'));
     } finally { setLxUploading(false); }
   };
 
@@ -758,7 +758,7 @@ ${clinicName}` : ''}`;
           <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} placeholder={tr("Notes")} multiline value={lxNotes} onChangeText={setLxNotes} />
 
           <TouchableOpacity style={styles.attachBtn} onPress={pickLxAttachment} disabled={lxUploading}>
-            {lxUploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.attachBtnText}>{lxAttachment ? '✓ Photo attached — change' : 'Attach result photo'}</Text>}
+            {lxUploading ? <ActivityIndicator color={TEAL} /> : <Text style={styles.attachBtnText}>{lxAttachment ? tr('File attached. Tap to change') : tr('Attach image or PDF (X-ray, scan, machine printout)')}</Text>}
           </TouchableOpacity>
 
           <View style={styles.modalActions}>

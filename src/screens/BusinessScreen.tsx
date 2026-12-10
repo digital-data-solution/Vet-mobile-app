@@ -47,7 +47,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const [verifying, setVerifying]   = useState(false);
   const [openDept, setOpenDept]     = useState<string | null>(null);
 
-  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0 });
+  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0, requests: 0 });
   const load = useCallback(async () => {
     try {
       await loadStaffSession();
@@ -67,9 +67,11 @@ export default function BusinessScreen({ navigation }: Props) {
       Promise.all([
         businessFetch('/api/v1/practice/lab-queue', { method: 'GET' }).catch(() => null),
         businessFetch('/api/v1/practice/lab-alerts', { method: 'GET' }).catch(() => null),
-      ]).then(([q, a]) => setLabCounts({
+        businessFetch('/api/v1/practice/booking-requests', { method: 'GET' }).catch(() => null),
+      ]).then(([q, a, b]) => setLabCounts({
         waiting: q?.ok ? (q.body?.data || []).length : 0,
         ready: a?.ok ? (a.body?.data || []).length : 0,
+        requests: b?.ok ? (b.body?.open || 0) : 0,
       })).catch(() => {});
       if (!res.ok && res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
     } catch {
@@ -137,9 +139,10 @@ export default function BusinessScreen({ navigation }: Props) {
   const labOk = !isStaff || !!perms?.lab || !!perms?.clinical;
   const low = status?.lowStockCount || 0;
   const allDepts: { key: string; icon: string; title: string; items: DeptItem[]; badge?: number }[] = [
-    { key: 'reception', icon: 'person-add-outline', title: 'Reception', items: [
+    { key: 'reception', icon: 'person-add-outline', title: 'Reception', badge: labCounts.requests, items: [
       { icon: 'git-network-outline', title: 'Patient flow', desc: 'Check in arrivals; see who is waiting, with the doctor, at the lab or ready to pay', route: 'FlowBoard', show: records && frontOrVet },
       { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: frontOrVet },
+      { icon: 'mail-unread-outline', title: 'Booking requests', desc: 'Visits owners asked for from their pet link', route: 'BookingRequests', show: records && frontOrVet, badge: labCounts.requests },
       { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: receptionOk },
       { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: frontOrVet },
     ] },
@@ -155,6 +158,7 @@ export default function BusinessScreen({ navigation }: Props) {
       { icon: 'clipboard-outline', title: 'Tests & procedures', desc: 'Blood tests, skin scrapes, blood pressure and other procedures', route: 'Clinical', params: { tab: 'procedures' }, show: labOk },
     ] },
     { key: 'imaging', icon: 'scan-outline', title: 'Imaging', items: [
+      { icon: 'images-outline', title: 'Imaging requests', desc: 'X-rays and scans the doctors requested; attach the images', route: 'LabQueue', show: labOk },
       { icon: 'scan-outline', title: 'X-ray & ultrasound', desc: 'Record imaging findings', route: 'Clinical', params: { tab: 'procedures' }, show: labOk },
     ] },
     { key: 'pharmacy', icon: 'cube-outline', title: 'Pharmacy & Store', badge: low, items: [

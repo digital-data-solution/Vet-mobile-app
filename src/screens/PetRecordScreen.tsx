@@ -5,7 +5,7 @@
  * vaccines, lab results and surgeries, and how to reach the clinic.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../api/client';
 import { useTr } from '../i18n/tr';
@@ -31,6 +31,27 @@ export default function PetRecordScreen({ route }: any) {
   const [data, setData] = useState<Rec | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const [bDay, setBDay] = useState<string | null>(null);
+  const [bTime, setBTime] = useState('any');
+  const [bReason, setBReason] = useState('');
+  const [bPhone, setBPhone] = useState('');
+  const [bBusy, setBBusy] = useState(false);
+  const [bMsg, setBMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const sendBooking = async () => {
+    if (!bDay) { setBMsg({ ok: false, text: tr('Pick a day first.') }); return; }
+    if (bReason.trim().length < 3) { setBMsg({ ok: false, text: tr('Please say what the visit is for.') }); return; }
+    setBBusy(true); setBMsg(null);
+    try {
+      const res = await apiFetch(`/api/v1/pet-record/${encodeURIComponent(token)}/booking-request`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferredDate: bDay, timeOfDay: bTime, reason: bReason.trim(), phone: bPhone.trim() || undefined }),
+      });
+      if (res.ok) { setBMsg({ ok: true, text: tr('Request sent. The clinic will confirm the time here.') }); setBReason(''); setBDay(null); setTries((n) => n + 1); }
+      else setBMsg({ ok: false, text: res.body?.message || tr('Could not send your request. Please try again.') });
+    } catch { setBMsg({ ok: false, text: tr('No internet connection. Please check it and try again.') }); }
+    finally { setBBusy(false); }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -59,7 +80,10 @@ export default function PetRecordScreen({ route }: any) {
   }
   if (!data) return <View style={styles.center}><ActivityIndicator color={ACCENT} /></View>;
 
-  const { pet, clinic, visits = [], vaccinations = [], dueSoon = [], labResults = [], surgeries = [], appointments = [] } = data;
+  const { pet, clinic, visits = [], vaccinations = [], dueSoon = [], labResults = [], surgeries = [], appointments = [], bills = [], balance = 0, bookingRequests = [] } = data;
+  const money = (n: number) => `${clinic?.currencySymbol || '₦'}${Number(n || 0).toLocaleString(loc(), { maximumFractionDigits: 2 })}`;
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i + 1); return d; });
+  const TIMES: [string, string][] = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['any', 'Any time']];
   const petLine = [pet.species, pet.breed, pet.sex && String(pet.sex).toLowerCase() !== 'unknown' ? tr(String(pet.sex).charAt(0).toUpperCase() + String(pet.sex).slice(1).toLowerCase()) : null, pet.dob ? ageText(pet.dob) : null, pet.weightKg ? `${pet.weightKg} kg` : null].filter(Boolean).join(' · ');
 
   return (
@@ -102,6 +126,60 @@ export default function PetRecordScreen({ route }: any) {
           ))}
         </Section>
       )}
+
+      {/* Bills and how to pay */}
+      {(balance > 0 || clinic?.paymentDetails) && (
+        <Section title={tr('Bills & payment')} icon="card-outline">
+          {balance > 0 ? (
+            <>
+              <Text style={styles.owed}>{tr('Amount owed')}: {money(balance)}</Text>
+              {bills.map((b: any, i: number) => (
+                <Line key={i} title={`${fmt(b.date)} · ${money(b.total)}`} sub={`${tr('Paid')} ${money(b.paid)} · ${tr('Balance')} ${money(b.balance)}`} warn />
+              ))}
+            </>
+          ) : <Text style={styles.muted}>{tr('Nothing owed. Thank you.')}</Text>}
+          {clinic?.paymentDetails ? (
+            <View style={styles.note}><Text style={styles.label}>{tr('How to pay')}</Text><Text style={styles.entryText} selectable>{clinic.paymentDetails}</Text></View>
+          ) : null}
+          {balance > 0 ? <Text style={styles.muted}>{tr('After paying, send the clinic your receipt so they can update your bill.')}</Text> : null}
+        </Section>
+      )}
+
+      {/* Ask for an appointment */}
+      <Section title={tr('Ask for an appointment')} icon="calendar-number-outline">
+        {bookingRequests.map((r: any, i: number) => (
+          <Line key={`r${i}`}
+            title={r.status === 'accepted' ? `${tr('Confirmed')}: ${fmtTime(r.confirmedStart)}` : r.status === 'declined' ? tr('The clinic could not fit this request') : `${tr('Waiting for the clinic')} · ${fmt(r.preferredDate)}, ${tr(TIMES.find((t) => t[0] === r.timeOfDay)?.[1] || 'Any time')}`}
+            sub={[r.reason, r.reply].filter(Boolean).join(' — ')} warn={r.status === 'declined'} />
+        ))}
+        <Text style={[styles.label, { marginTop: 8 }]}>{tr('Day')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+          {days.map((d) => {
+            const v = d.toISOString(); const on = bDay === v;
+            return (
+              <Pressable key={v} onPress={() => setBDay(v)} style={[styles.chip, on && styles.chipOn]}>
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>{d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Text style={[styles.label, { marginTop: 10 }]}>{tr('Time of day')}</Text>
+        <View style={styles.chipRow}>
+          {TIMES.map(([k, l]) => (
+            <Pressable key={k} onPress={() => setBTime(k)} style={[styles.chip, bTime === k && styles.chipOn]}>
+              <Text style={[styles.chipText, bTime === k && styles.chipTextOn]}>{tr(l)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput style={styles.input} placeholder={tr('What is the visit for? (e.g. vaccine, check-up, not eating)')} placeholderTextColor="#A1A1AA" value={bReason} onChangeText={setBReason} maxLength={300} multiline />
+        <TextInput style={styles.input} placeholder={tr('Your phone number (optional)')} placeholderTextColor="#A1A1AA" value={bPhone} onChangeText={setBPhone} keyboardType="phone-pad" maxLength={30} />
+        {bMsg ? <Text style={[styles.entryText, { color: bMsg.ok ? ACCENT : '#B91C1C' }]}>{bMsg.text}</Text> : null}
+        <View style={styles.row}>
+          <Pressable style={[styles.btn, bBusy && { opacity: 0.6 }]} onPress={sendBooking} disabled={bBusy}>
+            {bBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{tr('Send request')}</Text>}
+          </Pressable>
+        </View>
+      </Section>
 
       {/* Visits */}
       <Section title={tr('Visits & treatment')} icon="document-text-outline">
@@ -217,6 +295,13 @@ const styles = StyleSheet.create({
   lineSub: { fontSize: 13, color: '#71717A', marginTop: 2 },
   empty: { fontSize: 13, color: '#A1A1AA' },
   link: { color: ACCENT, fontWeight: '600', marginTop: 6 },
+  owed: { fontSize: 18, fontWeight: '700', color: '#B91C1C', marginBottom: 4 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  chip: { borderWidth: 1, borderColor: '#D4D4D8', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, marginRight: 6, backgroundColor: '#fff' },
+  chipOn: { borderColor: ACCENT, backgroundColor: '#F0FDFA' },
+  chipText: { fontSize: 13, color: '#3F3F46' },
+  chipTextOn: { color: ACCENT, fontWeight: '700' },
+  input: { borderWidth: 1, borderColor: '#E4E4E7', borderRadius: 8, padding: 10, marginTop: 10, fontSize: 14, color: '#18181B', backgroundColor: '#fff' },
   langBox: { backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#E4E4E7', paddingHorizontal: 12, marginTop: 4 },
   footer: { textAlign: 'center', color: '#A1A1AA', fontSize: 12, marginTop: 12 },
 });

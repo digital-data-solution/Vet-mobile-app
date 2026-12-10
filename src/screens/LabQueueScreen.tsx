@@ -5,7 +5,8 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { businessFetch } from '../api/client';
+import * as DocumentPicker from 'expo-document-picker';
+import { businessFetch, uploadFile } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { useTr } from '../i18n/tr';
 
@@ -31,6 +32,22 @@ export default function LabQueueScreen({ navigation }: any) {
   const [results, setResults] = useState(''); const [ref, setRef] = useState('');
   const [status, setStatus] = useState('normal'); const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
+  const [fileUrl, setFileUrl] = useState(''); const [uploading, setUploading] = useState(false);
+
+  // X-ray / ultrasound images, machine printouts or PDF reports (up to 10 MB).
+  const attach = async () => {
+    const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
+    if (r.canceled || !r.assets?.[0]) return;
+    const a = r.assets[0];
+    if (a.size && a.size > 10 * 1024 * 1024) { showAlert(tr('File too large'), tr('Photos and documents can be up to 10 MB.')); return; }
+    const ext = (a.name?.includes('.') ? a.name.split('.').pop() : a.mimeType === 'application/pdf' ? 'pdf' : 'jpg')!.toLowerCase();
+    setUploading(true);
+    try {
+      const up = await uploadFile('/api/upload/clinical-file', a.uri, `lab-result.${ext}`, undefined, 'file');
+      if (up.ok && up.body?.url) setFileUrl(up.body.url);
+      else showAlert(tr('Upload failed'), up.userMessage || tr('Could not upload the file.'));
+    } finally { setUploading(false); }
+  };
   const timer = useRef<any>(null);
 
   const load = useCallback(async () => {
@@ -45,16 +62,16 @@ export default function LabQueueScreen({ navigation }: any) {
     return () => clearInterval(timer.current);
   }, [load]));
 
-  const openReq = (r: Req) => { setOpen(r); setResults(''); setRef(''); setStatus('normal'); setNotes(r.notes || ''); };
+  const openReq = (r: Req) => { setOpen(r); setResults(''); setRef(''); setStatus('normal'); setNotes(r.notes || ''); setFileUrl(''); };
 
   const save = async () => {
     if (!open) return;
-    if (!results.trim()) { showAlert(tr('Results needed'), tr('Type the findings or values first.')); return; }
+    if (!results.trim() && !fileUrl) { showAlert(tr('Results needed'), tr('Type the findings or attach the image or report first.')); return; }
     setBusy(true);
     try {
       const res = await businessFetch(`/api/v1/practice/lab/${open._id}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ results: results.trim(), referenceRange: ref.trim() || undefined, status, notes: notes.trim() || undefined, performedAt: new Date().toISOString() }),
+        body: JSON.stringify({ results: results.trim() || tr('See attached file'), attachmentUrl: fileUrl || undefined, referenceRange: ref.trim() || undefined, status, notes: notes.trim() || undefined, performedAt: new Date().toISOString() }),
       });
       if (res.ok) { setOpen(null); load(); showAlert(tr('Result saved'), tr('The doctor has been alerted.')); }
       else showAlert(tr('Could not save'), res.body?.message || tr('Please try again.'));
@@ -102,9 +119,12 @@ export default function LabQueueScreen({ navigation }: any) {
                 ))}
               </View>
               <TextInput style={s.input} placeholder={tr('Notes (optional)')} placeholderTextColor="#A1A1AA" value={notes} onChangeText={setNotes} />
+              <TouchableOpacity style={s.attach} onPress={attach} disabled={uploading}>
+                {uploading ? <ActivityIndicator color={ACCENT} /> : <Text style={s.attachText}>{fileUrl ? tr('File attached. Tap to change') : tr('Attach image or PDF (X-ray, scan, machine printout)')}</Text>}
+              </TouchableOpacity>
               {open?.patient ? (
                 <TouchableOpacity onPress={() => { const id = open.patient!._id; setOpen(null); navigation.navigate('PatientDetail', { patientId: id }); }}>
-                  <Text style={s.link}>{tr('Open the patient record (to attach a file)')}</Text>
+                  <Text style={s.link}>{tr('Open the patient record')}</Text>
                 </TouchableOpacity>
               ) : null}
               <View style={s.btnRow}>
@@ -122,6 +142,8 @@ export default function LabQueueScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
+  attach: { borderWidth: 1, borderStyle: 'dashed', borderColor: ACCENT, borderRadius: 8, padding: 12, alignItems: 'center', marginTop: 10 },
+  attachText: { color: ACCENT, fontWeight: '600', fontSize: 13 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   head: { fontSize: 13, color: '#52525B', marginBottom: 10, fontWeight: '600' },
   empty: { color: '#71717A', fontSize: 13, textAlign: 'center', marginTop: 24 },
