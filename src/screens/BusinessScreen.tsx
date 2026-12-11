@@ -125,6 +125,8 @@ export default function BusinessScreen({ navigation }: Props) {
   // A trial-link session is the owner of its demo business, not a staff member.
   const { businessOnly, signOut } = useAuth();
   const isTrial = !!staffAuth?.trial;
+  const isDemo = !!staffAuth?.demo;
+  const leaveDemo = async (to: string) => { await clearStaffSession(); if (typeof window !== 'undefined' && window.location) window.location.href = to; };
   const isStaff = !!staffAuth && !isTrial;
   const trialDays = staffAuth?.trialExpiresAt ? Math.max(0, Math.ceil((new Date(staffAuth.trialExpiresAt).getTime() - Date.now()) / 86400000)) : 0;
   const perms   = staffAuth?.permissions;
@@ -216,7 +218,20 @@ export default function BusinessScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {isTrial ? (
+      {isDemo ? (
+        <View style={styles.trialBar}>
+          <Text style={styles.trialTitle}>{tr("Demo clinic · {name}", { name: staffAuth?.name || '' })}</Text>
+          <Text style={styles.trialText}>{tr("Made-up sample data, cleared every day. Other visitors may be trying it at the same time. You see only what this role is allowed to see.")}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 6 }}>
+            <Pressable onPress={() => leaveDemo(staffAuth?.demoCountry === 'SA' ? '/demo/sa' : '/demo')}>
+              <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Switch role")}</Text>
+            </Pressable>
+            <Pressable onPress={() => leaveDemo('/business-suite')}>
+              <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Start my own clinic")}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : isTrial ? (
         <View style={styles.trialBar}>
           <Text style={styles.trialTitle}>{tr(trialDays === 1 ? 'Free trial · {n} day left' : 'Free trial · {n} days left', { n: trialDays })}</Text>
           <Text style={styles.trialText}>{tr("This is your own clinic space. Start with Reception: add a client and their animal, then open the patient to record visits, vaccines and lab results. Only your team can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>

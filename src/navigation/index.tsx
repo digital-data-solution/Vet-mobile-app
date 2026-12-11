@@ -94,6 +94,7 @@ import ReceiptSettingsScreen        from '../screens/ReceiptSettingsScreen';
 import StaffLoginScreen             from '../screens/StaffLoginScreen';
 import PetRecordScreen from '../screens/PetRecordScreen';
 import TrialScreen                  from '../screens/TrialScreen';
+import DemoScreen                   from '../screens/DemoScreen';
 import BusinessSuiteScreen          from '../screens/BusinessSuiteScreen';
 import EmailVerifiedScreen          from '../screens/EmailVerifiedScreen';
 import ConversationsScreen          from '../screens/ConversationsScreen';
@@ -212,6 +213,7 @@ export type RootStackParamList = {
   StaffLogin:             undefined;
   PetRecord:              { token: string };
   Trial:                  { code: string };
+  Demo:                   { country?: string } | undefined;
   BusinessSuiteHome:      undefined;
   ProfessionalOnboarding: { role?: string } | undefined;
   KennelOnboarding:       undefined;
@@ -253,6 +255,7 @@ const Tab       = createBottomTabNavigator<TabParamList>();
 // ─────────────────────────────────────────────────────────────────────────────
 const PUBLIC_WEB_PATHS = [
   '/trial',
+  '/demo',         // shared demo clinic, pick a role
   '/pet',          // owner follow-up link (no login)
   '/staff-login',  // staff / trial username sign-in
   '/business-suite',
@@ -330,6 +333,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       EmailVerified: 'auth/callback',
       Trial:         { path: 'trial/:code', parse: { code: String } },
+      Demo:          { path: 'demo/:country?' },
       StaffLogin:    'staff-login',
       PetRecord:     { path: 'pet/:token', parse: { token: String } },
       BusinessSuiteHome: 'business-suite',
@@ -660,8 +664,8 @@ export default function AppNavigator() {
   // switch into staff mode. StaffLoginScreen sets it; BusinessScreen clears it.
   useEffect(() => {
     let mounted = true;
-    loadStaffSession().then(() => { if (mounted) { const s = getStaffSession(); setHasStaffSession(!!s); setTrialSession(!!s?.staff?.trial); } });
-    const unsub = subscribeStaffSession((s) => { if (mounted) { setHasStaffSession(!!s); setTrialSession(!!s?.staff?.trial); } });
+    loadStaffSession().then(() => { if (mounted) { const s = getStaffSession(); setHasStaffSession(!!s); setTrialSession(!!(s?.staff?.trial || s?.staff?.demo)); } });
+    const unsub = subscribeStaffSession((s) => { if (mounted) { setHasStaffSession(!!s); setTrialSession(!!(s?.staff?.trial || s?.staff?.demo)); } });
     return () => { mounted = false; unsub(); };
   }, []);
 
@@ -774,6 +778,7 @@ export default function AppNavigator() {
               options={{ headerShown: false }}
             />
             {!staffMode && <RootStack.Screen name="Trial" component={TrialScreen} options={{ headerShown: false }} />}
+            {!staffMode && <RootStack.Screen name="Demo" component={DemoScreen} options={{ headerShown: false, title: 'Demo clinic' }} />}
             <RootStack.Screen name="PetRecord" component={PetRecordScreen} options={() => ({ headerShown: false, title: tr("Health record") })} />
             {!staffMode && !bizOnly && !ownerMode && <RootStack.Screen name="BusinessSuiteHome" component={BusinessSuiteScreen} options={{ headerShown: false, title: 'Business Suite' }} />}
 

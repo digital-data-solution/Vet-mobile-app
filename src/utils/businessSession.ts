@@ -90,6 +90,9 @@ export interface StaffAuth {
   businessName?: string;
   trial?:        boolean;        // no-password trial link: acts as the owner
   trialExpiresAt?: string;
+  demo?:         boolean;        // shared demo clinic (sample data, refilled daily)
+  demoRole?:     string;         // owner | reception | vet | lab | cashier
+  demoCountry?:  string;         // NG | SA
 }
 
 export interface StaffSession {
