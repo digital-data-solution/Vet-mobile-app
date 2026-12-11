@@ -16,6 +16,7 @@ import {
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
 import { staffCan } from '../utils/businessSession';
+import { stayCounts } from '../utils/treatmentSheet';
 import Dropdown from '../components/Dropdown';
 import { SURGERY_TYPES, SURGERY_CATEGORIES, ANAESTHESIA_TYPES, SURGERY_OUTCOMES, GROOMING_SERVICES, PROCEDURE_CATEGORIES } from '../constants/clinicalOptions';
 
@@ -239,6 +240,11 @@ export default function ClinicalScreen(props: any) {
               <Text style={styles.meta}>{tr('Admitted {date} · {n} care log(s)', { date: fmtDate(item.admittedAt), n: item.dailyLogs?.length || 0 })}</Text>
               {!!item.createdByName && <Text style={styles.metaFaint}>Admitted by {item.createdByName}</Text>}
               <View style={styles.cardActions}>
+                {(() => { const c = stayCounts(item); return (
+                  <TouchableOpacity style={[styles.smallBtn, (c.overdue || c.due) ? { borderColor: '#DC2626' } : null]} onPress={() => (props as any)?.navigation?.navigate('TreatmentSheet', { stayId: item._id })}>
+                    <Text style={[styles.smallBtnText, (c.overdue || c.due) ? { color: '#DC2626' } : null]}>{tr("Treatment sheet")}{c.overdue ? ` · ${tr('{n} overdue', { n: c.overdue })}` : c.due ? ` · ${tr('{n} due now', { n: c.due })}` : ''}</Text>
+                  </TouchableOpacity>
+                ); })()}
                 {carer ? (
                   <TouchableOpacity style={styles.smallBtn} onPress={() => { setActiveStay(item); setLogOpen(true); }}>
                     <Text style={styles.smallBtnText}>{tr("+ Care log")}</Text>

@@ -47,7 +47,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const [verifying, setVerifying]   = useState(false);
   const [openDept, setOpenDept]     = useState<string | null>(null);
 
-  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0, requests: 0 });
+  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0, requests: 0, wardDue: 0 });
   const load = useCallback(async () => {
     try {
       await loadStaffSession();
@@ -68,10 +68,12 @@ export default function BusinessScreen({ navigation }: Props) {
         businessFetch('/api/v1/practice/lab-queue', { method: 'GET' }).catch(() => null),
         businessFetch('/api/v1/practice/lab-alerts', { method: 'GET' }).catch(() => null),
         businessFetch('/api/v1/practice/booking-requests', { method: 'GET' }).catch(() => null),
-      ]).then(([q, a, b]) => setLabCounts({
+        businessFetch('/api/v1/practice/ward/due', { method: 'GET' }).catch(() => null),
+      ]).then(([q, a, b, w]) => setLabCounts({
         waiting: q?.ok ? (q.body?.data || []).length : 0,
         ready: a?.ok ? (a.body?.data || []).length : 0,
         requests: b?.ok ? (b.body?.open || 0) : 0,
+        wardDue: w?.ok ? (w.body?.data?.overdue || 0) + (w.body?.data?.due || 0) : 0,
       })).catch(() => {});
       if (!res.ok && res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
     } catch {
@@ -171,8 +173,8 @@ export default function BusinessScreen({ navigation }: Props) {
       { icon: 'lock-closed-outline', title: 'Controlled-Drug Register', desc: 'Ketamine, diazepam, tramadol… running balance & who', route: 'ControlledRegister', show: can('viewReports') },
       { icon: 'search-outline', title: 'Audit Log', desc: 'Every stock move, who did it, when', route: 'AuditLog', show: !isStaff || !!perms?.adjustStock || !!perms?.manageInventory },
     ] },
-    { key: 'ward', icon: 'bed-outline', title: 'Ward', items: [
-      { icon: 'bed-outline', title: 'Admissions & daily care', desc: 'Admit, daily treatment notes, discharge', route: 'Clinical', params: { tab: 'ward' }, show: clinicalOk || nursingOk },
+    { key: 'ward', icon: 'bed-outline', title: 'Ward', badge: labCounts.wardDue, items: [
+      { icon: 'bed-outline', title: 'Admissions & treatment sheets', desc: 'Admit, treatment sheet (doses due, given, overdue), care notes, discharge', badge: labCounts.wardDue, route: 'Clinical', params: { tab: 'ward' }, show: clinicalOk || nursingOk },
     ] },
     { key: 'surgery', icon: 'cut-outline', title: 'Surgery', items: [
       { icon: 'cut-outline', title: 'Surgery records', desc: 'Soft tissue, orthopaedic, dental, sterilisation', route: 'Clinical', params: { tab: 'surgery' }, show: clinicalOk },
