@@ -1268,5 +1268,14 @@ const AR_TEXT: Record<string, string> = {
   "Could not receive": "تعذّر الاستلام",
   "Not allowed": "غير مسموح",
   "Usual order size (empty = about 30 days of use)": "حجم الطلب المعتاد (فارغ = استهلاك 30 يومًا تقريبًا)",
+  "In Safari, tap the Share button (square with an arrow), then \"Add to Home Screen\".": "في Safari، اضغط زر المشاركة (مربع بسهم)، ثم \"إضافة إلى الشاشة الرئيسية\".",
+  "Open the browser menu (⋮), then tap \"Add to Home screen\" or \"Install app\".": "افتح قائمة المتصفح (⋮)، ثم اضغط \"إضافة إلى الشاشة الرئيسية\" أو \"تثبيت التطبيق\".",
+  "Add to home screen": "إضافة إلى الشاشة الرئيسية",
+  "Pet record": "سجل الحيوان",
+  "Keep {name} on your phone": "احتفظ بسجل {name} على هاتفك",
+  "your pet": "حيوانك",
+  "Add this page to your home screen to open vaccines, bills and bookings in one tap, like an app.": "أضف هذه الصفحة إلى شاشتك الرئيسية لفتح اللقاحات والفواتير والمواعيد بلمسة واحدة، مثل التطبيق.",
+  "Put the Business Suite on your phone": "ضع حزمة الأعمال على هاتفك",
+  "Add it to your home screen: it opens straight into your clinic, like an app. No app store needed.": "أضفها إلى شاشتك الرئيسية: تفتح مباشرة على عيادتك مثل التطبيق، دون متجر تطبيقات.",
 };
 export default AR_TEXT;

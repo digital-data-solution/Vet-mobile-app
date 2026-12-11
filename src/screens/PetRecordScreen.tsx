@@ -7,7 +7,8 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { apiFetch } from '../api/client';
+import { apiFetch, getBackendUrl } from '../api/client';
+import AddToHomeScreen, { useHomeScreenApp } from '../components/AddToHomeScreen';
 import { useTr } from '../i18n/tr';
 import LanguagePicker from '../components/LanguagePicker';
 import { currentLanguage } from '../i18n';
@@ -28,6 +29,7 @@ const waLink = (phone: string) => `https://wa.me/${phone.replace(/[^\d]/g, '').r
 export default function PetRecordScreen({ route }: any) {
   const tr = useTr();
   const token = String(route?.params?.token || '');
+  useHomeScreenApp(token ? `${getBackendUrl()}/api/v1/pet-record/${encodeURIComponent(token)}/manifest.webmanifest` : null, tr('Pet record'), '#0F766E');
   const [data, setData] = useState<Rec | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -88,6 +90,7 @@ export default function PetRecordScreen({ route }: any) {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <AddToHomeScreen storageKey={`pet:${token}`} color="#0F766E" title={tr('Keep {name} on your phone', { name: pet?.name || tr('your pet') })} text={tr('Add this page to your home screen to open vaccines, bills and bookings in one tap, like an app.')} />
       {/* Clinic header */}
       <View style={styles.clinicBar}>
         {clinic?.logoUrl ? <Image source={{ uri: clinic.logoUrl }} style={styles.logo} /> : <View style={[styles.logo, styles.logoBlank]}><Ionicons name="medkit-outline" size={18} color={ACCENT} /></View>}

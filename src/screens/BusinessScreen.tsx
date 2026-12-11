@@ -6,6 +6,7 @@
  * Reports, Staff and the Audit Log. Reps sign themselves in here by PIN so
  * their name is stamped on everything they do.
  */
+import AddToHomeScreen, { useHomeScreenApp } from '../components/AddToHomeScreen';
 import { useTr } from '../i18n/tr';
 import { Ionicons } from '@expo/vector-icons';
 import LanguagePicker from '../components/LanguagePicker';
@@ -35,6 +36,7 @@ interface Props { navigation: any; }
 
 export default function BusinessScreen({ navigation }: Props) {
   const tr = useTr();
+  useHomeScreenApp('/business.webmanifest', tr('Business Suite'), '#4338CA');
   const [loading, setLoading] = useState(true);
   const [status, setStatus]   = useState<Status | null>(null);
   const [rep, setRep]         = useState<ActiveRep | null>(null);
@@ -222,6 +224,7 @@ export default function BusinessScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {!isDemo ? <AddToHomeScreen storageKey="business" title={tr('Put the Business Suite on your phone')} text={tr('Add it to your home screen: it opens straight into your clinic, like an app. No app store needed.')} /> : null}
       {isDemo ? (
         <View style={styles.trialBar}>
           <Text style={styles.trialTitle}>{tr("Demo clinic · {name}", { name: staffAuth?.name || '' })}</Text>
