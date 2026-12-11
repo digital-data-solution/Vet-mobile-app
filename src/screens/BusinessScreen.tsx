@@ -168,6 +168,7 @@ export default function BusinessScreen({ navigation }: Props) {
     ] },
     { key: 'pharmacy', icon: 'cube-outline', title: 'Pharmacy & Store', badge: low, items: [
       { icon: 'cube-outline', title: 'Inventory', desc: 'Products, stock levels, restock', route: 'Inventory', show: can('manageInventory'), badge: low },
+      { icon: 'cart-outline', title: 'Reorder & supplier orders', desc: 'What is running low, suggested amounts, orders sent and received', route: 'Reorder', show: can('manageInventory'), badge: low },
       { icon: 'medical-outline', title: 'Use in clinic', desc: 'Drugs, IV fluids, cotton wool… taken from the store for treatment', route: 'ClinicUse', show: can('sell') },
       { icon: 'storefront-outline', title: 'Store report', desc: 'What came in, sold, used in clinic, damaged or missing', route: 'StoreReport', show: can('viewReports') },
       { icon: 'lock-closed-outline', title: 'Controlled-Drug Register', desc: 'Ketamine, diazepam, tramadol… running balance & who', route: 'ControlledRegister', show: can('viewReports') },

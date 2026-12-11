@@ -96,6 +96,7 @@ import PetRecordScreen from '../screens/PetRecordScreen';
 import TrialScreen                  from '../screens/TrialScreen';
 import DemoScreen                   from '../screens/DemoScreen';
 import TreatmentSheetScreen         from '../screens/TreatmentSheetScreen';
+import ReorderScreen                from '../screens/ReorderScreen';
 import BusinessSuiteScreen          from '../screens/BusinessSuiteScreen';
 import EmailVerifiedScreen          from '../screens/EmailVerifiedScreen';
 import ConversationsScreen          from '../screens/ConversationsScreen';
@@ -201,6 +202,7 @@ export type RootStackParamList = {
   Statement:              { clientId: string };
   Business:               undefined;
   Inventory:              undefined;
+  Reorder:                undefined;
   ProductDetail:          { productId: string };
   RecordSale:             undefined;
   SalesReport:            undefined;
@@ -790,6 +792,7 @@ export default function AppNavigator() {
               <>
                 <RootStack.Screen name="Business"        component={BusinessScreen}        options={() => ({ headerShown: true, title: tr('Business Suite') })} />
                 <RootStack.Screen name="Inventory"       component={InventoryScreen}       options={() => ({ headerShown: true, title: tr('Inventory') })} />
+                <RootStack.Screen name="Reorder"         component={ReorderScreen}         options={() => ({ headerShown: true, title: tr('Reorder & supplier orders') })} />
                 <RootStack.Screen name="ProductDetail"   component={ProductDetailScreen}   options={() => ({ headerShown: true, title: tr("Product") })} />
                 <RootStack.Screen name="RecordSale"      component={RecordSaleScreen}      options={() => ({ headerShown: true, title: tr('Record Sale') })} />
                 <RootStack.Screen name="SalesReport"     component={SalesReportScreen}     options={() => ({ headerShown: true, title: tr('Sales & Reports') })} />
@@ -925,6 +928,7 @@ export default function AppNavigator() {
                   component={InventoryScreen}
                   options={() => ({ headerShown: true, title: tr('Inventory') })}
                 />
+                <RootStack.Screen name="Reorder" component={ReorderScreen} options={() => ({ headerShown: true, title: tr('Reorder & supplier orders') })} />
                 <RootStack.Screen
                   name="ProductDetail"
                   component={ProductDetailScreen}

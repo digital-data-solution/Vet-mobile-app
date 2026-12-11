@@ -16,7 +16,7 @@ import { activeStaffId } from '../utils/businessSession';
 
 interface Movement { _id: string; type: string; quantityChange: number; quantityBefore: number; quantityAfter: number; reason?: string; staffName: string; createdAt: string; }
 interface Batch { _id: string; lotNumber?: string; expiryDate?: string; quantity: number; costPrice?: number; expired?: boolean; }
-interface Product { _id: string; name: string; sku?: string; barcode?: string; category?: string; unit?: string; costPrice: number; sellPrice: number; quantity: number; lowStockThreshold: number; trackBatches?: boolean; stockPolicy?: 'FEFO' | 'FIFO'; nafdacNo?: string; supplier?: string; isControlled?: boolean; movements?: Movement[]; batches?: Batch[]; }
+interface Product { _id: string; name: string; sku?: string; barcode?: string; category?: string; unit?: string; costPrice: number; sellPrice: number; quantity: number; lowStockThreshold: number; trackBatches?: boolean; stockPolicy?: 'FEFO' | 'FIFO'; nafdacNo?: string; supplier?: string; isControlled?: boolean; reorderQty?: number | null; movements?: Movement[]; batches?: Batch[]; }
 interface Props { navigation: any; route: any; }
 
 // Days until a date; negative = already past.
@@ -46,7 +46,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
   const [restockExp, setRestockExp]     = useState('');
   const [newQty, setNewQty]             = useState('');
   const [reason, setReason]             = useState('');
-  const [edit, setEdit]                 = useState({ name: '', sku: '', barcode: '', sellPrice: '', costPrice: '', lowStockThreshold: '', stockPolicy: 'FEFO' as 'FEFO' | 'FIFO', nafdacNo: '', supplier: '', isControlled: false });
+  const [edit, setEdit]                 = useState({ name: '', sku: '', barcode: '', sellPrice: '', costPrice: '', lowStockThreshold: '', reorderQty: '', stockPolicy: 'FEFO' as 'FEFO' | 'FIFO', nafdacNo: '', supplier: '', isControlled: false });
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +60,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
           sellPrice: String(res.body.data.sellPrice),
           costPrice: String(res.body.data.costPrice || ''),
           lowStockThreshold: String(res.body.data.lowStockThreshold),
+          reorderQty: res.body.data.reorderQty != null ? String(res.body.data.reorderQty) : '',
           stockPolicy: res.body.data.stockPolicy || 'FEFO',
           nafdacNo: res.body.data.nafdacNo || '',
           supplier: res.body.data.supplier || '',
@@ -132,6 +133,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
           name: edit.name.trim(), sellPrice: Number(edit.sellPrice),
           costPrice: edit.costPrice ? Number(edit.costPrice) : 0,
           lowStockThreshold: parseInt(edit.lowStockThreshold, 10) || 0,
+          reorderQty: edit.reorderQty ? parseInt(edit.reorderQty, 10) || null : null,
           sku: edit.sku.trim() || null,
           barcode: edit.barcode.trim() || null,
           nafdacNo: edit.nafdacNo.trim() || null,
@@ -253,6 +255,7 @@ export default function ProductDetailScreen({ navigation, route }: Props) {
         <Field label={tr("Sell price")} value={edit.sellPrice} onChangeText={(t: string) => setEdit({ ...edit, sellPrice: t })} keyboardType="numeric" />
         <Field label={tr("Cost price")} value={edit.costPrice} onChangeText={(t: string) => setEdit({ ...edit, costPrice: t })} keyboardType="numeric" />
         <Field label={tr("Low-stock alert at")} value={edit.lowStockThreshold} onChangeText={(t: string) => setEdit({ ...edit, lowStockThreshold: t })} keyboardType="numeric" />
+        <Field label={tr("Usual order size (empty = about 30 days of use)")} value={edit.reorderQty} onChangeText={(t: string) => setEdit({ ...edit, reorderQty: t.replace(/\D/g, '') })} keyboardType="numeric" />
         <Field label={`${drugRegLabel()} reg. no. (drugs)`} value={edit.nafdacNo} onChangeText={(t: string) => setEdit({ ...edit, nafdacNo: t })} autoCapitalize="characters" placeholder="e.g. A4-1234" />
         <Field label={tr("Supplier")} value={edit.supplier} onChangeText={(t: string) => setEdit({ ...edit, supplier: t })} />
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 8 }} onPress={() => setEdit({ ...edit, isControlled: !edit.isControlled })}>
