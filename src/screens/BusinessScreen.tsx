@@ -49,7 +49,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const [verifying, setVerifying]   = useState(false);
   const [openDept, setOpenDept]     = useState<string | null>(null);
 
-  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0, requests: 0, wardDue: 0 });
+  const [labCounts, setLabCounts] = useState({ waiting: 0, ready: 0, requests: 0, wardDue: 0, ownerUpdates: 0 });
   const load = useCallback(async () => {
     try {
       await loadStaffSession();
@@ -71,11 +71,13 @@ export default function BusinessScreen({ navigation }: Props) {
         businessFetch('/api/v1/practice/lab-alerts', { method: 'GET' }).catch(() => null),
         businessFetch('/api/v1/practice/booking-requests', { method: 'GET' }).catch(() => null),
         businessFetch('/api/v1/practice/ward/due', { method: 'GET' }).catch(() => null),
-      ]).then(([q, a, b, w]) => setLabCounts({
+        businessFetch('/api/v1/practice/owner-updates', { method: 'GET' }).catch(() => null),
+      ]).then(([q, a, b, w, o]) => setLabCounts({
         waiting: q?.ok ? (q.body?.data || []).length : 0,
         ready: a?.ok ? (a.body?.data || []).length : 0,
         requests: b?.ok ? (b.body?.open || 0) : 0,
         wardDue: w?.ok ? (w.body?.data?.overdue || 0) + (w.body?.data?.due || 0) : 0,
+        ownerUpdates: o?.ok ? (o.body?.newCount || 0) : 0,
       })).catch(() => {});
       if (!res.ok && res.status === 403) showAlert('Not available', res.body?.message || 'The Business Suite is for shops, vets and kennels.');
     } catch {
@@ -153,7 +155,8 @@ export default function BusinessScreen({ navigation }: Props) {
       { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: receptionOk },
       { icon: 'notifications-outline', title: 'Reminders', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: frontOrVet },
     ] },
-    { key: 'consult', icon: 'medkit-outline', title: 'Consultation', badge: labCounts.ready, items: [
+    { key: 'consult', icon: 'medkit-outline', title: 'Consultation', badge: labCounts.ready + labCounts.ownerUpdates, items: [
+      { icon: 'chatbubble-ellipses-outline', title: 'Owner updates', desc: 'How pets are doing at home: notes and photos owners send from their pet link', route: 'OwnerUpdates', show: records && (clinicalOk || nursingOk), badge: labCounts.ownerUpdates },
       { icon: 'git-network-outline', title: 'Patient flow', desc: 'Your waiting list, lab results ready, ward and checkout', route: 'FlowBoard', show: records && clinicalOk, badge: labCounts.ready },
       { icon: 'document-text-outline', title: 'Patient records', desc: 'History, examination, diagnosis, treatment and prescriptions', route: 'PracticeRecords', show: clinicalOk },
       { icon: 'shield-checkmark-outline', title: 'Vaccinations due', desc: 'Vaccines, deworming, re-checks due', route: 'Reminders', show: clinicalOk },

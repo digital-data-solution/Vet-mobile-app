@@ -9,6 +9,7 @@ import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, T
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch, getBackendUrl } from '../api/client';
 import AddToHomeScreen, { useHomeScreenApp } from '../components/AddToHomeScreen';
+import OwnerUpdateBox from '../components/OwnerUpdateBox';
 import { useTr } from '../i18n/tr';
 import LanguagePicker from '../components/LanguagePicker';
 import { currentLanguage } from '../i18n';
@@ -82,7 +83,7 @@ export default function PetRecordScreen({ route }: any) {
   }
   if (!data) return <View style={styles.center}><ActivityIndicator color={ACCENT} /></View>;
 
-  const { pet, clinic, visits = [], vaccinations = [], dueSoon = [], labResults = [], surgeries = [], appointments = [], bills = [], balance = 0, bookingRequests = [] } = data;
+  const { pet, clinic, visits = [], vaccinations = [], dueSoon = [], labResults = [], surgeries = [], appointments = [], bills = [], balance = 0, bookingRequests = [], ownerUpdates = [] } = data;
   const money = (n: number) => `${clinic?.currencySymbol || '₦'}${Number(n || 0).toLocaleString(loc(), { maximumFractionDigits: 2 })}`;
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + i + 1); return d; });
   const TIMES: [string, string][] = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['any', 'Any time']];
@@ -183,6 +184,8 @@ export default function PetRecordScreen({ route }: any) {
           </Pressable>
         </View>
       </Section>
+
+      <OwnerUpdateBox token={token} petName={pet?.name || tr('your pet')} updates={ownerUpdates} fmt={fmtTime} onSent={() => setTries((n) => n + 1)} />
 
       {/* Visits */}
       <Section title={tr('Visits & treatment')} icon="document-text-outline">
