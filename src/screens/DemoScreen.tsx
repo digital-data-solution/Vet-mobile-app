@@ -22,8 +22,9 @@ const ROLES: { key: string; icon: string; title: string; desc: string }[] = [
 
 export default function DemoScreen({ route }: any) {
   const tr = useTr();
-  const initial = String(route?.params?.country || '').toUpperCase() === 'SA' ? 'SA' : 'NG';
-  const [country, setCountry] = useState<'NG' | 'SA'>(initial);
+  const asked = String(route?.params?.country || '').toUpperCase();
+  const initial: 'NG' | 'SA' | 'GH' = asked === 'SA' || asked === 'GH' ? asked : 'NG';
+  const [country, setCountry] = useState<'NG' | 'SA' | 'GH'>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,9 +52,9 @@ export default function DemoScreen({ route }: any) {
       <Text style={styles.sub}>{tr('A sample clinic with made-up clients, pets, stock and bills. Pick a role to see exactly what that person in your clinic would see. Anything you add is cleared every day.')}</Text>
 
       <View style={styles.toggle}>
-        {(['NG', 'SA'] as const).map((c) => (
+        {(['NG', 'GH', 'SA'] as const).map((c) => (
           <Pressable key={c} onPress={() => setCountry(c)} style={[styles.tog, country === c && styles.togOn]}>
-            <Text style={[styles.togText, country === c && styles.togTextOn]}>{c === 'NG' ? tr('Nigeria (₦)') : tr('Saudi Arabia (SR, VAT)')}</Text>
+            <Text style={[styles.togText, country === c && styles.togTextOn]}>{c === 'NG' ? tr('Nigeria (₦)') : c === 'GH' ? tr('Ghana (GH₵)') : tr('Saudi Arabia (SR, VAT)')}</Text>
           </Pressable>
         ))}
       </View>

@@ -233,7 +233,7 @@ export default function BusinessScreen({ navigation }: Props) {
           <Text style={styles.trialTitle}>{tr("Demo clinic · {name}", { name: staffAuth?.name || '' })}</Text>
           <Text style={styles.trialText}>{tr("Made-up sample data, cleared every day. Other visitors may be trying it at the same time. You see only what this role is allowed to see.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 6 }}>
-            <Pressable onPress={() => leaveDemo(staffAuth?.demoCountry === 'SA' ? '/demo/sa' : '/demo')}>
+            <Pressable onPress={() => leaveDemo(staffAuth?.demoCountry === 'SA' ? '/demo/sa' : staffAuth?.demoCountry === 'GH' ? '/demo/gh' : '/demo')}>
               <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Switch role")}</Text>
             </Pressable>
             <Pressable onPress={() => leaveDemo('/business-suite')}>

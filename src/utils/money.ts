@@ -55,5 +55,6 @@ export function drugRegLabel(): string {
   if (symbol === symbolForCode('SAR')) return 'SFDA';
   if (symbol === symbolForCode('NGN')) return 'NAFDAC';
   if (symbol === symbolForCode('AED')) return 'MOHAP';
+  if (symbol === symbolForCode('GHS')) return 'FDA Ghana';
   return 'Drug';
 }

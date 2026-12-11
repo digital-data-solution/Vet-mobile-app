@@ -1310,5 +1310,6 @@ const AR_TEXT: Record<string, string> = {
   "Add to record": "إضافة إلى السجل",
   "Added to the record": "أُضيف إلى السجل",
   "Saved in the visit history as \"Owner update (remote)\".": "حُفظ في سجل الزيارات باسم \"تحديث من المالك (عن بُعد)\".",
+  "Ghana (GH₵)": "غانا (GH₵)",
 };
 export default AR_TEXT;
