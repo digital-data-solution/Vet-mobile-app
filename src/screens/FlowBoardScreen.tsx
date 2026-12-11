@@ -12,6 +12,7 @@ import { showAlert } from '../utils/alert';
 import { useTr } from '../i18n/tr';
 import { staffCan } from '../utils/businessSession';
 import LabRequestModal from '../components/LabRequestModal';
+import TriageModal, { Triage, triageLine } from '../components/TriageModal';
 
 const ACCENT = '#0F766E';
 type Stage = 'waiting' | 'in_consult' | 'at_lab' | 'in_ward' | 'ready_to_pay' | 'done';
@@ -27,6 +28,7 @@ interface Card {
   name?: string; petName?: string; seenByName?: string; start?: string; walkIn?: boolean;
   patient?: { _id: string; name: string; species?: string; breed?: string; allergies?: string } | null;
   lab?: { waiting: number; ready: number };
+  triage?: Triage | null;
 }
 
 const todayRange = () => {
@@ -45,12 +47,14 @@ export default function FlowBoardScreen({ navigation }: any) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [labFor, setLabFor] = useState<{ _id: string; name: string } | null>(null);
+  const [triageFor, setTriageFor] = useState<Card | null>(null);
   const timer = useRef<any>(null);
 
   const doctor = staffCan('clinical');
   const front = staffCan('reception');
   const canMove = doctor || front;
-  const canOpenRecord = staffCan('reception') || staffCan('clinical') || staffCan('lab');
+  const canOpenRecord = staffCan('reception') || staffCan('clinical') || staffCan('lab') || staffCan('nursing');
+  const canTriage = doctor || staffCan('nursing');
 
   const load = useCallback(async () => {
     const res = await businessFetch(`/api/v1/practice/flow?${todayRange()}`, { method: 'GET' });
@@ -95,6 +99,7 @@ export default function FlowBoardScreen({ navigation }: any) {
   const actions = (c: Card): { label: string; onPress: () => void; primary?: boolean }[] => {
     const a: { label: string; onPress: () => void; primary?: boolean }[] = [];
     const pet = c.patient ? { _id: c.patient._id, name: c.patient.name } : null;
+    if (canTriage && ['waiting', 'in_consult', 'in_ward'].includes(c.flowStage)) a.push({ label: c.triage ? tr('Edit vitals') : tr('Take vitals'), onPress: () => setTriageFor(c), primary: c.flowStage === 'waiting' && !c.triage && !doctor });
     if (c.flowStage === 'waiting' && doctor) a.push({ label: tr('Start consult'), onPress: () => move(c, 'in_consult'), primary: true });
     if (c.flowStage === 'in_consult' && doctor) {
       if (pet) a.push({ label: tr('Request lab'), onPress: () => setLabFor(pet) });
@@ -131,6 +136,7 @@ export default function FlowBoardScreen({ navigation }: any) {
           </View>
         </View>
         {c.patient?.allergies ? <Text style={s.allergy}>{tr('Alert')}: {c.patient.allergies}</Text> : null}
+        {c.triage ? <Text style={s.vitals}>🩺 {triageLine(c.triage, tr)}{c.triage.byName ? ` — ${c.triage.byName}${c.triage.at ? ' ' + new Date(c.triage.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}` : ''}{c.triage.notes ? `\n“${c.triage.notes}”` : ''}</Text> : c.flowStage === 'waiting' ? <Text style={s.tagQuiet}>{tr('Vitals not taken yet')}</Text> : null}
         <View style={s.tags}>
           {c.lab?.waiting ? <Text style={s.tag}>{tr('{n} test(s) at the lab', { n: c.lab.waiting })}</Text> : null}
           {c.lab?.ready ? <Text style={[s.tag, s.tagReady]}>{tr('Lab results ready')}</Text> : null}
@@ -196,6 +202,7 @@ export default function FlowBoardScreen({ navigation }: any) {
 
       <CheckInSheet visible={checkInOpen} expected={board?.expected || []} onClose={() => setCheckInOpen(false)} onDone={() => { setCheckInOpen(false); load(); }} />
       <LabRequestModal patient={labFor} visible={!!labFor} onClose={() => setLabFor(null)} onSent={load} />
+      <TriageModal card={triageFor} visible={!!triageFor} onClose={() => setTriageFor(null)} onSaved={load} />
     </View>
   );
 }
@@ -270,6 +277,7 @@ function CheckInSheet({ visible, expected, onClose, onDone }: { visible: boolean
 }
 
 const s = StyleSheet.create({
+  vitals: { color: '#065F46', backgroundColor: '#ECFDF5', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, marginTop: 6, fontSize: 12 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   summary: { flexDirection: 'row', backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4E4E7', borderRadius: 12, paddingVertical: 12 },
   sumItem: { flex: 1, alignItems: 'center' },

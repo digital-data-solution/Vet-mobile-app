@@ -14,6 +14,7 @@ import i18n, { setLanguage } from '../i18n';
 const ROLES: { key: string; icon: string; title: string; desc: string }[] = [
   { key: 'owner', icon: '👑', title: 'Clinic owner', desc: 'Everything: money, reports, stock, staff and all records' },
   { key: 'reception', icon: '🛎️', title: 'Receptionist', desc: 'Clients and pets, check-in, diary, booking requests' },
+  { key: 'nurse', icon: '💉', title: 'Nurse / vet technician', desc: 'Vitals, ward care notes and patient flow' },
   { key: 'vet', icon: '🩺', title: 'Veterinarian', desc: 'Visits, prescriptions, vaccines, ward, lab orders, certificates' },
   { key: 'lab', icon: '🔬', title: 'Lab technician', desc: 'Lab queue and results only' },
   { key: 'cashier', icon: '💵', title: 'Cashier', desc: 'Sales and payments only' },

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { businessFetch } from '../api/client';
 import { showAlert } from '../utils/alert';
+import { staffCan } from '../utils/businessSession';
 import Dropdown from '../components/Dropdown';
 import { SURGERY_TYPES, SURGERY_CATEGORIES, ANAESTHESIA_TYPES, SURGERY_OUTCOMES, GROOMING_SERVICES, PROCEDURE_CATEGORIES } from '../constants/clinicalOptions';
 
@@ -201,14 +202,17 @@ export default function ClinicalScreen(props: any) {
   );
 
   const emptyPatients = patients.length === 0;
+  // The doctor admits/discharges; nursing staff (nurse, vet technician, attendant) add care notes.
+  const doctor = staffCan('clinical');
+  const carer = doctor || staffCan('nursing');
 
   return (
     <View style={styles.container}>
       <View style={styles.tabs}>
         <TabBtn id="ward" label={tr("Ward")} />
-        <TabBtn id="surgery" label={tr("Surgery")} />
-        <TabBtn id="grooming" label={tr("Grooming")} />
-        <TabBtn id="procedures" label={tr("Procedures")} />
+        {doctor ? <TabBtn id="surgery" label={tr("Surgery")} /> : null}
+        {doctor ? <TabBtn id="grooming" label={tr("Grooming")} /> : null}
+        {doctor ? <TabBtn id="procedures" label={tr("Procedures")} /> : null}
       </View>
 
       {loading ? (
@@ -218,11 +222,11 @@ export default function ClinicalScreen(props: any) {
           data={stays}
           keyExtractor={(s) => s._id}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={
+          ListHeaderComponent={doctor ? (
             <TouchableOpacity style={styles.primaryBtn} onPress={() => openPicker('admit')} disabled={emptyPatients}>
               <Text style={styles.primaryBtnText}>{tr("+ Admit a patient to the ward")}</Text>
             </TouchableOpacity>
-          }
+          ) : null}
           ListEmptyComponent={<Text style={styles.empty}>{emptyPatients ? 'Add patients in Practice Records first, then admit them here.' : 'No patients are currently admitted.'}</Text>}
           renderItem={({ item }) => (
             <View style={styles.card}>
@@ -235,12 +239,16 @@ export default function ClinicalScreen(props: any) {
               <Text style={styles.meta}>{tr('Admitted {date} · {n} care log(s)', { date: fmtDate(item.admittedAt), n: item.dailyLogs?.length || 0 })}</Text>
               {!!item.createdByName && <Text style={styles.metaFaint}>Admitted by {item.createdByName}</Text>}
               <View style={styles.cardActions}>
-                <TouchableOpacity style={styles.smallBtn} onPress={() => { setActiveStay(item); setLogOpen(true); }}>
-                  <Text style={styles.smallBtnText}>{tr("+ Care log")}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.smallBtn, styles.smallBtnDanger]} onPress={() => discharge(item)}>
-                  <Text style={[styles.smallBtnText, { color: '#DC2626' }]}>{tr("Discharge")}</Text>
-                </TouchableOpacity>
+                {carer ? (
+                  <TouchableOpacity style={styles.smallBtn} onPress={() => { setActiveStay(item); setLogOpen(true); }}>
+                    <Text style={styles.smallBtnText}>{tr("+ Care log")}</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {doctor ? (
+                  <TouchableOpacity style={[styles.smallBtn, styles.smallBtnDanger]} onPress={() => discharge(item)}>
+                    <Text style={[styles.smallBtnText, { color: '#DC2626' }]}>{tr("Discharge")}</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
           )}

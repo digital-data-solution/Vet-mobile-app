@@ -134,7 +134,8 @@ export default function BusinessScreen({ navigation }: Props) {
 
   // ── Clinic departments (reception → consultation → lab → … → settings) ──
   type DeptItem = { icon: string; title: string; desc: string; route: string; params?: any; show?: boolean; badge?: number };
-  const records = !isStaff || !!perms?.reception || !!perms?.clinical || !!perms?.lab;
+  const records = !isStaff || !!perms?.reception || !!perms?.clinical || !!perms?.lab || !!perms?.nursing;
+  const nursingOk = !isStaff || !!perms?.nursing || !!perms?.clinical;
   const clinicalOk = !isStaff || !!perms?.clinical;
   const receptionOk = !isStaff || !!perms?.reception;
   const frontOrVet = receptionOk || clinicalOk;
@@ -142,7 +143,7 @@ export default function BusinessScreen({ navigation }: Props) {
   const low = status?.lowStockCount || 0;
   const allDepts: { key: string; icon: string; title: string; items: DeptItem[]; badge?: number }[] = [
     { key: 'reception', icon: 'person-add-outline', title: 'Reception', badge: labCounts.requests, items: [
-      { icon: 'git-network-outline', title: 'Patient flow', desc: 'Check in arrivals; see who is waiting, with the doctor, at the lab or ready to pay', route: 'FlowBoard', show: records && frontOrVet },
+      { icon: 'git-network-outline', title: 'Patient flow', desc: 'Check in arrivals; see who is waiting, with the doctor, at the lab or ready to pay', route: 'FlowBoard', show: records && (frontOrVet || nursingOk) },
       { icon: 'calendar-outline', title: 'Appointments', desc: 'Bookings, walk-ins and house calls', route: 'Diary', show: frontOrVet },
       { icon: 'mail-unread-outline', title: 'Booking requests', desc: 'Visits owners asked for from their pet link', route: 'BookingRequests', show: records && frontOrVet, badge: labCounts.requests },
       { icon: 'paw-outline', title: 'Clients & patients', desc: 'Register owners and their animals, find a record', route: 'PracticeRecords', show: receptionOk },
@@ -171,7 +172,7 @@ export default function BusinessScreen({ navigation }: Props) {
       { icon: 'search-outline', title: 'Audit Log', desc: 'Every stock move, who did it, when', route: 'AuditLog', show: !isStaff || !!perms?.adjustStock || !!perms?.manageInventory },
     ] },
     { key: 'ward', icon: 'bed-outline', title: 'Ward', items: [
-      { icon: 'bed-outline', title: 'Admissions & daily care', desc: 'Admit, daily treatment notes, discharge', route: 'Clinical', params: { tab: 'ward' }, show: clinicalOk },
+      { icon: 'bed-outline', title: 'Admissions & daily care', desc: 'Admit, daily treatment notes, discharge', route: 'Clinical', params: { tab: 'ward' }, show: clinicalOk || nursingOk },
     ] },
     { key: 'surgery', icon: 'cut-outline', title: 'Surgery', items: [
       { icon: 'cut-outline', title: 'Surgery records', desc: 'Soft tissue, orthopaedic, dental, sterilisation', route: 'Clinical', params: { tab: 'surgery' }, show: clinicalOk },

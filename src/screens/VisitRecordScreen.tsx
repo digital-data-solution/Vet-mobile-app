@@ -7,7 +7,7 @@
  * The server recalculates every dose (lib/clinicalRecord.js), so the printed
  * prescription always matches what was entered.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Switch } from 'react-native';
 import { useTr } from '../i18n/tr';
 import {
@@ -124,6 +124,27 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
     });
   });
   const [addSystem, setAddSystem] = useState('');
+
+  // New visit: pre-fill from today's triage (weight + vitals taken before the
+  // doctor by the front desk, a nurse or a vet technician). Only empty fields
+  // are filled; the doctor can change anything.
+  const [triage, setTriage] = useState<any>(null);
+  useEffect(() => {
+    if (visit) return;
+    let alive = true;
+    businessFetch(`/api/v1/practice/patients/${patient._id}/triage`, { method: 'GET' }).then((r) => {
+      const t = r.ok ? r.body?.data : null;
+      if (!alive || !t) return;
+      setTriage(t);
+      const fill = (set: (f: (x: string) => string) => void, v: any) => { if (v != null && v !== '') set((x) => (x ? x : String(v))); };
+      fill(setWeight as any, t.weightKg); fill(setTemp as any, t.temperatureC); fill(setHr as any, t.heartRate); fill(setRr as any, t.respiratoryRate);
+      fill(setCrt as any, t.crtSec); fill(setMm as any, t.mucousMembranes); fill(setAtt as any, t.attitude); fill(setPain as any, t.painScore);
+      fill(setBcs as any, t.bodyConditionScore); if (t.bcsScale === 5 || t.bcsScale === 9) setBcsScale(t.bcsScale);
+      if (t.weightKg != null) setWeight(String(t.weightKg)); // today's weight beats the weight on file
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient._id]);
 
   const [diffs, setDiffs] = useState<string[]>(visit?.differentials?.length ? visit.differentials : ['']);
   const [diagnosis, setDiagnosis] = useState(visit?.diagnosis || '');
@@ -316,6 +337,7 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
 
       {/* ── O: vitals ── */}
       <Text style={styles.section}>O · Vital signs</Text>
+      {triage ? <Text style={styles.triageNote}>{tr('Taken before the consult by {name} at {time}. Check and correct if needed.', { name: triage.byName || '—', time: triage.at ? new Date(triage.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '' })}{triage.notes ? `\n${tr('Note')}: ${triage.notes}` : ''}</Text> : null}
       {ref ? <Text style={styles.hint}>Typical adult {species}: temp {ref.temp} · HR {ref.hr} · RR {ref.rr}</Text> : null}
       <View style={styles.row3}>
         <View style={{ flex: 1 }}><Text style={styles.label}>Temp °C</Text><TextInput style={[styles.input, flagStyle('temp', temp)]} value={temp} onChangeText={setTemp} keyboardType="decimal-pad" />{flagText('temp', temp)}</View>
@@ -502,6 +524,7 @@ export default function VisitRecordScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  triageNote: { backgroundColor: '#ECFDF5', color: '#065F46', borderRadius: 8, padding: 8, fontSize: 12, marginBottom: 8 },
   problems: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 8, padding: 10, marginTop: 8 },
   problemsTitle: { fontSize: 12, fontWeight: '700', color: '#92400E', marginBottom: 2 },
   problemLine: { fontSize: 13, color: '#78350F', marginTop: 2 },

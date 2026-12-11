@@ -79,6 +79,7 @@ export interface StaffPermissions {
   reception?:      boolean;
   clinical?:       boolean;
   lab?:            boolean;
+  nursing?:        boolean;        // nursing care: vitals before the doctor, ward notes, treatment sheet
 }
 
 export interface StaffAuth {
@@ -153,7 +154,7 @@ export function subscribeStaffSession(l: StaffListener): () => void {
  * staff member only sees the steps the owner switched on for them. The server
  * enforces the same rules — this just hides buttons that would be refused.
  */
-export function staffCan(perm: 'reception' | 'clinical' | 'lab' | 'sell' | 'viewReports' | 'manageInventory' | 'manageStaff' | 'owner'): boolean {
+export function staffCan(perm: 'reception' | 'clinical' | 'lab' | 'nursing' | 'sell' | 'viewReports' | 'manageInventory' | 'manageStaff' | 'owner'): boolean {
   const s = staffSession?.staff as any;
   if (!s || s.trial) return true;
   if (perm === 'owner') return false;

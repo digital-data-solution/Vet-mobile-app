@@ -33,11 +33,12 @@ const PERMISSIONS: { key: keyof StaffPermissions; label: string }[] = [
   { key: 'reception',       label: 'Reception — register clients & patients' },
   { key: 'clinical',        label: 'Clinical — treatments & vaccinations (vet)' },
   { key: 'lab',             label: 'Lab — upload lab results' },
+  { key: 'nursing',         label: 'Nursing care — weight & vitals before the doctor, ward notes (nurse, vet technician, attendant or front desk)' },
 ];
 
 const DEFAULT_PERMS: StaffPermissions = {
   sell: true, viewReports: false, manageInventory: false, adjustStock: false, manageStaff: false, dispense: false,
-  reception: false, clinical: false, lab: false,
+  reception: false, clinical: false, lab: false, nursing: false,
 };
 
 function PermissionToggles({ value, onChange }: { value: StaffPermissions; onChange: (v: StaffPermissions) => void }) {
