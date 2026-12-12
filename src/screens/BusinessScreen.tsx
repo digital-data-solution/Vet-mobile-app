@@ -30,6 +30,7 @@ interface Status {
   staffCount: number; canAddStaff: boolean; addonActive: boolean; daysRemaining: number;
   today: { count: number; total: number };
   planLabel?: string; planTier?: string; maxProducts?: number | null;
+  canStartTrial?: boolean; onSelfTrial?: boolean;
 }
 interface Staff { _id: string; name: string; role: string; }
 interface Props { navigation: any; }
@@ -39,6 +40,7 @@ export default function BusinessScreen({ navigation }: Props) {
   useHomeScreenApp('/business.webmanifest', tr('Business Suite'), '#4338CA');
   const [loading, setLoading] = useState(true);
   const [status, setStatus]   = useState<Status | null>(null);
+  const [startingTrial, setStartingTrial] = useState(false);
   const [rep, setRep]         = useState<ActiveRep | null>(null);
   const [staffAuth, setStaffAuth] = useState<StaffAuth | null>(null);
 
@@ -240,6 +242,28 @@ export default function BusinessScreen({ navigation }: Props) {
               <Text style={{ color: '#065F46', fontWeight: '700', textDecorationLine: 'underline', fontSize: 12 }}>{tr("Start my own clinic")}</Text>
             </Pressable>
           </View>
+        </View>
+      ) : status?.canStartTrial ? (
+        <View style={[styles.trialBar, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
+          <Text style={[styles.trialTitle, { color: '#3730A3' }]}>{tr('Start your 30-day free trial')}</Text>
+          <Text style={[styles.trialText, { color: '#3730A3' }]}>{tr('Use the full clinic system free for 30 days: records, lab, ward, stock, bills and staff logins. No card needed.')}</Text>
+          <Pressable
+            disabled={startingTrial}
+            onPress={async () => {
+              setStartingTrial(true);
+              const r = await businessFetch('/api/v1/business/trial/self', { method: 'POST', body: JSON.stringify({}) });
+              setStartingTrial(false);
+              if (r.ok) { showAlert(tr('Your free trial has started'), tr('You have 30 days of the full clinic system. Start with Reception: add a client and their animal.')); load(); }
+              else showAlert(tr('Could not start the trial'), r.body?.message || tr('Please try again.'));
+            }}
+            style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: '#4338CA', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10, opacity: startingTrial ? 0.6 : 1 }}>
+            <Text style={{ color: '#fff', fontWeight: '800' }}>{startingTrial ? tr('Starting…') : tr('Start free trial')}</Text>
+          </Pressable>
+        </View>
+      ) : status?.onSelfTrial ? (
+        <View style={styles.trialBar}>
+          <Text style={styles.trialTitle}>{tr(status.daysRemaining === 1 ? 'Free trial · {n} day left' : 'Free trial · {n} days left', { n: status.daysRemaining })}</Text>
+          <Text style={styles.trialText}>{tr("This is your own clinic space. Start with Reception: add a client and their animal, then open the patient to record visits, vaccines and lab results. Only your team can see what you add. Questions? Message Xpress Vet on WhatsApp.")}</Text>
         </View>
       ) : isTrial ? (
         <View style={styles.trialBar}>

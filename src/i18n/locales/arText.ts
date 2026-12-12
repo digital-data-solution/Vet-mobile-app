@@ -1311,5 +1311,12 @@ const AR_TEXT: Record<string, string> = {
   "Added to the record": "أُضيف إلى السجل",
   "Saved in the visit history as \"Owner update (remote)\".": "حُفظ في سجل الزيارات باسم \"تحديث من المالك (عن بُعد)\".",
   "Ghana (GH₵)": "غانا (GH₵)",
+  "Start your 30-day free trial": "ابدأ تجربتك المجانية لمدة 30 يومًا",
+  "Use the full clinic system free for 30 days: records, lab, ward, stock, bills and staff logins. No card needed.": "استخدم نظام العيادة الكامل مجانًا لمدة 30 يومًا: السجلات والمختبر والتنويم والمخزون والفواتير وحسابات الموظفين. لا حاجة لبطاقة.",
+  "Your free trial has started": "بدأت تجربتك المجانية",
+  "You have 30 days of the full clinic system. Start with Reception: add a client and their animal.": "لديك 30 يومًا من نظام العيادة الكامل. ابدأ بالاستقبال: أضف عميلًا وحيوانه.",
+  "Could not start the trial": "تعذّر بدء التجربة",
+  "Starting…": "جارٍ البدء…",
+  "Start free trial": "ابدأ التجربة المجانية",
 };
 export default AR_TEXT;
